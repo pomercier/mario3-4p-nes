@@ -96,15 +96,23 @@ xdelta3 -d -s "Super Mario Bros. 3 (USA) (Rev 1).nes" \
 
 ## Build from Source
 
-Place your verified `Super Mario Bros. 3 (USA) (Rev 1).nes` in the repository root and run:
+Clone this repository and run **`build.py`** with your own unmodified `Super Mario Bros. 3 (USA) (Rev 1).nes` — **one single Python command**, no precompiled tools or external downloads required (`build.py` automatically compiles the bundled `nesasm` assembler from `tools/vendor/nesasm` if needed):
 
 ```sh
-./compile.sh
-# or:
-python3 build.py "Super Mario Bros. 3 (USA) (Rev 1).nes" "Super Mario Bros. 3 - 4 Players.nes" --symbols
+git clone https://github.com/pomercier/mario3-4p-nes.git
+cd mario3-4p-nes
+
+# Simple 1-command build:
+python3 build.py rom_initial.nes rom_modifie.nes
+
+# Or with default output name ("Super Mario Bros. 3 - 4 Players.nes"):
+python3 build.py rom_initial.nes
+
+# Optional: also generate verified XDelta3 and IPS patches:
+python3 build.py rom_initial.nes rom_modifie.nes --xdelta out.xdelta --ips out.ips
 ```
 
-All Nintendo CHR graphics are extracted deterministically from your local original ROM at build time by [`tools/builder/chr_packer.py`](tools/builder/chr_packer.py).
+All Nintendo CHR graphics are extracted deterministically from your local original ROM at build time by [`tools/builder/chr_packer.py`](tools/builder/chr_packer.py). No ROM is stored in this repository.
 
 ## NES Four Score & Controls
 

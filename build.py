@@ -271,13 +271,74 @@ def stage_work_tree(work_dir: Path, orig_chr: bytes, multiplayer: bool) -> str:
     return "smb3_4p.asm"
 
 
+def _make_ips_patch(src: bytes, dst: bytes) -> bytes:
+    """Generate a standard IPS patch (supports expansion up to 16 MB)."""
+    out = bytearray(b"PATCH")
+    n, i = len(dst), 0
+    while i < n:
+        if i < len(src) and src[i] == dst[i]:
+            i += 1
+            continue
+        start = i
+        while i < n and (i - start) < 0xFFFF:
+            if i < len(src) and src[i] == dst[i]:
+                m = 0
+                while (i + m) < len(src) and (i + m) < n and src[i + m] == dst[i + m] and m < 8:
+                    m += 1
+                if m >= 7:
+                    break
+            i += 1
+        if start == 0x454F46:  # Never collide with IPS "EOF" sentinel
+            start -= 1
+        chunk = dst[start:i]
+        out.extend(start.to_bytes(3, "big"))
+        out.extend(len(chunk).to_bytes(2, "big"))
+        out.extend(chunk)
+    out.extend(b"EOF")
+    return bytes(out)
+
+
+def _apply_ips_patch(src: bytes, patch: bytes) -> bytes:
+    """Apply a standard IPS patch in memory (for round-trip verification)."""
+    if patch[:5] != b"PATCH":
+        raise RuntimeError("Invalid IPS header.")
+    buf = bytearray(src)
+    pos = 5
+    while patch[pos : pos + 3] != b"EOF":
+        off = int.from_bytes(patch[pos : pos + 3], "big")
+        sz = int.from_bytes(patch[pos + 3 : pos + 5], "big")
+        pos += 5
+        if sz == 0:
+            rl = int.from_bytes(patch[pos : pos + 2], "big")
+            val = patch[pos + 2]
+            pos += 3
+            if off + rl > len(buf):
+                buf.extend(b"\x00" * (off + rl - len(buf)))
+            buf[off : off + rl] = bytes([val]) * rl
+        else:
+            data = patch[pos : pos + sz]
+            pos += sz
+            if off + sz > len(buf):
+                buf.extend(b"\x00" * (off + sz - len(buf)))
+            buf[off : off + sz] = data
+    return bytes(buf)
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build Super Mario Bros. 3 - 4 Players (NES) ROM.")
+    parser = argparse.ArgumentParser(
+        description="Build Super Mario Bros. 3 - 4 Players (NES) ROM from an original USA Rev 1 ROM."
+    )
     parser.add_argument("input_rom", help="Path to original Super Mario Bros. 3 (USA) (Rev 1).nes")
-    parser.add_argument("output_rom", help="Output .nes ROM path")
+    parser.add_argument(
+        "output_rom",
+        nargs="?",
+        default="Super Mario Bros. 3 - 4 Players.nes",
+        help="Destination .nes ROM path (default: Super Mario Bros. 3 - 4 Players.nes)",
+    )
     parser.add_argument("--vanilla", action="store_true", help="Build unmodified vanilla baseline ROM")
     parser.add_argument("--symbols", action="store_true", help="Export symbol map & FCEUX .nl files")
-    parser.add_argument("--xdelta", type=str, default=None, help="Emit xdelta3 patch against input_rom")
+    parser.add_argument("--xdelta", type=str, default=None, help="Emit verified xdelta3 patch against input_rom")
+    parser.add_argument("--ips", type=str, default=None, help="Emit verified IPS patch against input_rom")
     args = parser.parse_args(argv)
 
     input_path = Path(args.input_rom).resolve()
@@ -354,6 +415,19 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"      Patch    : {patch_path} ({patch_path.stat().st_size} bytes, "
             f"SHA-256: {sha256_bytes(patch_path.read_bytes())}, round-trip VERIFIED)"
+        )
+
+    if args.ips:
+        ips_path = Path(args.ips).resolve()
+        ips_path.parent.mkdir(parents=True, exist_ok=True)
+        orig_raw = input_path.read_bytes()
+        ips_bytes = _make_ips_patch(orig_raw, rom_bytes)
+        if _apply_ips_patch(orig_raw, ips_bytes) != rom_bytes:
+            raise RuntimeError("IPS round-trip decode verification failed!")
+        ips_path.write_bytes(ips_bytes)
+        print(
+            f"      IPS Patch: {ips_path} ({len(ips_bytes)} bytes, "
+            f"SHA-256: {sha256_bytes(ips_bytes)}, round-trip VERIFIED)"
         )
 
     print(f"[6/6] Build complete: {output_path}")
