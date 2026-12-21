@@ -2092,6 +2092,37 @@ BrickPoof_SprRAMOff:\t.byte $E0, $E8\t; Relocated outside 4P OAM ($00..$4F)!""",
         "Microgoomba_SprRAMAlt:\t.byte $D8, $DC, $E0, $E4, $E8, $EC, $F0, $F4, $F8, $FC",
         "PRG007 move Microgoomba OAM slots outside 4P OAM",
     )
+    # Hook SObj_Cannonball (PRG007:3958) AND SObj_PlayerCollide so Cannonballs (stomp + hurt!),
+    # Enemy Fireballs, Hammers, Wrenches, Lasers & Boss Wand ALL work on all 4 players!
+    _patch_once(
+        p07,
+        """\tLDA SpecialObj_Data,X
+\tORA Player_IsDying
+\tORA Player_OffScreen
+\tBNE PRG007_B445\t ; If cannonon ball is already stomped, Player is dying, or Player is off-screen, jump to PRG007_B445 (RTS)""",
+        """\tJMP MP_Call_SObjCollide4P
+SObj_Cannonball_Solo:
+\tLDA SpecialObj_Data,X
+\tORA Player_IsDying
+\tORA Player_OffScreen
+\tBNE PRG007_B445""",
+        "PRG007 hook SObj_Cannonball -> MP_Call_SObjCollide4P (all 4P stomp/hurt by cannonballs!)",
+    )
+    _patch_once(
+        p07,
+        """SObj_PlayerCollide:
+
+\t; Player to Special Object collision logic...
+
+\tTXA\t\t ; object slot index -> 'A'
+\tADD <Counter_1\t ; Keep it interesting
+\tLSR A
+\tBCC PRG007_B826\t ; Every other tick, jump to PRG007_B826 (RTS)""",
+        """SObj_PlayerCollide:
+\tJMP MP_Call_SObjCollide4P
+SObj_PlayerCollide_Solo:""",
+        "PRG007 hook SObj_PlayerCollide -> MP_Call_SObjCollide4P (all 4P hit by cannonballs/projectiles!)",
+    )
     _patch_once(
         p07,
         """\tLDY <Temp_Var1\t ; Y = score value

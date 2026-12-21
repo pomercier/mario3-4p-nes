@@ -188,4 +188,11 @@ MP_Call_ScoreFindFreeSlot:
     STA MP_ScorePopupOwner,Y
     RTS
 
+MP_Call_SObjCollide4P:
+    LDA #MP_BANK_OBJECTS
+    JSR MP_MapC000_A
+    JSR MP_SObjPlayerCollide_4P
+    JMP MP_MapC000_0
+
+
 

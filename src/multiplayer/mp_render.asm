@@ -184,25 +184,33 @@ MP_SelectSuitPalette_SlotX:
     RTS
 
 .mp_suit_pal:
-    ; In 2P-4P, pick palette by suit + character without disturbing enemy palettes!
+    ; In 2P-4P, ALWAYS keep every character visually distinct (ZERO duplicate-looking Marios!):
+    ;   Mario -> Red (Pal 1), Fire/Tanooki -> Classic Orange/Tan (Pal 3)
+    ;   Luigi -> ALWAYS Green (Pal 2) across Fire/Tanooki/Hammer/etc.!
+    ;   Toad  -> Gold (Pal 3), Fire/Tanooki -> Classic Red/White (Pal 1)
+    ;   Peach -> ALWAYS Pink (Pal 0) across Fire/Tanooki/Hammer/etc.!
+    ;   Frog  -> Green (Pal 2); Statue -> Stone (Pal 3)
     LDA MP_P_Statue,X
     BNE .use_pal3           ; Statue -> stone/tan palette 3
     LDA MP_P_Suit,X
     CMP #PLAYERSUIT_FROG
     BEQ .use_pal2           ; Frog Suit -> Green palette 2
     CMP #PLAYERSUIT_TANOOKI
-    BEQ .use_pal3           ; Tanooki Suit -> Brown/Tan palette 3
+    BEQ .use_suit_char_pal
     CMP #PLAYERSUIT_FIRE
-    BEQ .use_fire_pal
+    BEQ .use_suit_char_pal
     ; Small / Big / Raccoon / Hammer -> distinct character palette!
     LDY MP_PlayerChar,X
     LDA MP_CharPal,Y
     RTS
-.use_fire_pal:
-    ; Fire Suit -> warm Fire Orange/Gold (Pal 3), or Pal 1 Red/White if Toad
+.use_suit_char_pal:
+    ; Fire & Tanooki: Mario=Pal 3 (Orange/Tan), Toad=Pal 1 (Red/White), Luigi=Pal 2 (Green), Peach=Pal 0 (Pink)!
     LDY MP_PlayerChar,X
+    BEQ .use_pal3           ; Mario (0) -> Classic Fire/Tanooki Orange/Tan (Pal 3)
     CPY #MP_CHAR_TOAD
-    BEQ .use_pal1
+    BEQ .use_pal1           ; Toad  (2) -> Classic Red/White (Pal 1)
+    LDA MP_CharPal,Y        ; Luigi (1) -> Pal 2 Green; Peach (3) -> Pal 0 Pink!
+    RTS
 .use_pal3:
     LDA #$03
     RTS
@@ -252,6 +260,8 @@ MP_RenderAllPlayers:
     ASL A
     STA <MP_Temp3           ; loop index 0..3 inside permutation row
 
+    ; Pass 1: Draw ALL 4 active players' core bodies (Head L/R + Body L/R = 8 sprites/scanline <= 8 NES PPU limit!)
+    ; Guarantees ALL 4 characters' heads & bodies stay 100% ROCK-SOLID with ZERO flicker even in Raccoon/Tanooki!
     LDA #$04
     STA <MP_Temp2           ; 4 slots to visit
 .render_loop:
@@ -268,28 +278,70 @@ MP_RenderAllPlayers:
     BEQ .can_draw
     CMP #MP_ACTIVE_DYING
     BNE .next_render
-    ; Pit death ($02) stays hidden off-bottom
     LDA MP_P_IsDying,X
     CMP #$02
     BEQ .next_render
 
 .can_draw:
-    ; Check flashing invincibility blink (hide every other 2 frames)
     LDA MP_P_FlashInv,X
     BEQ .not_blink
     AND #$02
     BNE .next_render
 .not_blink:
-    ; Skip completely offscreen players (prevents Y/X screen-edge wraparound!)
     LDA MP_P_OffScreen,X
     BNE .next_render
 
-    ; Draw this player into Sprite_RAM starting at MP_OAMCursor!
     JSR MP_DrawOnePlayer_SlotX
 
 .next_render:
     DEC <MP_Temp2
     BNE .render_loop
+
+    ; Pass 2: Emit Raccoon/Tanooki Tails AFTER all 4 core bodies (into remaining OAM $40..$4F)!
+    ; Fast exit if no player is Raccoon or Tanooki (0 extra cycles in Small/Big/Fire!)
+    LDA MP_P_Suit+0
+    ORA MP_P_Suit+1
+    ORA MP_P_Suit+2
+    ORA MP_P_Suit+3
+    AND #$01                ; Raccoon=3, Tanooki=5 (both odd!); quick check before loop
+    BEQ .tails_done
+
+    LDA MP_RenderRotate
+    ASL A
+    ASL A
+    STA <MP_Temp3
+    LDA #$04
+    STA <MP_Temp2
+.tail_loop:
+    LDY <MP_Temp3
+    LDA MP_DrawOrderTable,Y
+    TAX
+    INC <MP_Temp3
+
+    CPX MP_NumPlayers
+    BCS .next_tail
+    LDA MP_P_Active,X
+    CMP #MP_ACTIVE_ALIVE
+    BNE .next_tail
+    LDA MP_P_OffScreen,X
+    ORA MP_P_Statue,X
+    BNE .next_tail
+    LDA MP_P_FlashInv,X
+    BEQ .tail_chk_suit
+    AND #$02
+    BNE .next_tail
+.tail_chk_suit:
+    LDA MP_P_Suit,X
+    CMP #PLAYERSUIT_RACCOON
+    BEQ .do_tail_slot
+    CMP #PLAYERSUIT_TANOOKI
+    BNE .next_tail
+.do_tail_slot:
+    JSR MP_DrawOneTail_SlotX
+.next_tail:
+    DEC <MP_Temp2
+    BNE .tail_loop
+.tails_done:
     RTS
 
 ; ----------------------------------------------------------------------------
@@ -376,39 +428,69 @@ MP_SelectPlayerCHRBank:
     LDA MP_P_Active+0
     BEQ .m0_c1
     LDA MP_P_Suit+0
-    BEQ .use_mode0
+    BEQ .use_mode0_near
     LDA MP_P_IsDying+0
-    BNE .use_mode0
+    BNE .use_mode0_near
 .m0_c1:
     LDA MP_P_Active+1
     BEQ .m0_c2
     LDA MP_P_Suit+1
-    BEQ .use_mode0
+    BEQ .use_mode0_near
     LDA MP_P_IsDying+1
-    BNE .use_mode0
+    BNE .use_mode0_near
 .m0_c2:
     LDA MP_P_Active+2
     BEQ .m0_c3
     LDA MP_P_Suit+2
-    BEQ .use_mode0
+    BEQ .use_mode0_near
     LDA MP_P_IsDying+2
-    BNE .use_mode0
+    BNE .use_mode0_near
 .m0_c3:
     LDA MP_P_Active+3
     BEQ .chk_mode2
     LDA MP_P_Suit+3
-    BEQ .use_mode0
+    BEQ .use_mode0_near
     LDA MP_P_IsDying+3
-    BNE .use_mode0
+    BEQ .chk_mode2
+.use_mode0_near:
+    JMP .use_mode0
 
 .chk_mode2:
-    ; All active players are alive & Tall! Check if ANY needs Mode 2 (Statue / Frog / Tanooki / Hammer)
+    ; All active players are alive & Tall!
+    ; Priority: Statue -> Mode 2 ($B2, REAL 4-Tile Jizo Statue); Hammer -> Mode 3 ($B3, Dedicated Hammer Peach/Toad!);
+    ;           Frog/Tanooki -> Mode 2 ($B2); Big/Fire/Raccoon -> Mode 1 ($B1)!
     LDA MP_P_Statue+0
     ORA MP_P_Statue+1
     ORA MP_P_Statue+2
     ORA MP_P_Statue+3
     BNE .use_mode2
 
+    ; Check if ANY active player wears Hammer Suit (6) -> Mode 3 ($B3/$BB)!
+    LDA MP_P_Active+0
+    BEQ .m3_c1
+    LDA MP_P_Suit+0
+    CMP #PLAYERSUIT_HAMMER
+    BEQ .use_mode3
+.m3_c1:
+    LDA MP_P_Active+1
+    BEQ .m3_c2
+    LDA MP_P_Suit+1
+    CMP #PLAYERSUIT_HAMMER
+    BEQ .use_mode3
+.m3_c2:
+    LDA MP_P_Active+2
+    BEQ .m3_c3
+    LDA MP_P_Suit+2
+    CMP #PLAYERSUIT_HAMMER
+    BEQ .use_mode3
+.m3_c3:
+    LDA MP_P_Active+3
+    BEQ .chk_frog_tan
+    LDA MP_P_Suit+3
+    CMP #PLAYERSUIT_HAMMER
+    BEQ .use_mode3
+
+.chk_frog_tan:
     LDA MP_P_Active+0
     BEQ .m2_c1
     LDA MP_P_Suit+0
@@ -438,6 +520,9 @@ MP_SelectPlayerCHRBank:
     BNE .pick_bank
 .use_mode2:
     LDA #$02
+    BNE .pick_bank
+.use_mode3:
+    LDA #$03
     BNE .pick_bank
 .use_mode0:
     LDA #$00
@@ -476,6 +561,8 @@ MP_M2TeammateHead:
     .byte $01, $11, $15         ; Mode 2 Big/Fire/Raccoon heads (Bros, Toad, Peach)
 MP_M2TeammateBody:
     .byte $19, $2D, $31         ; Mode 2 Big/Fire/Raccoon bodies (Bros, Toad, Peach)
+MP_M3TeammateBody:
+    .byte $21, $31, $35         ; Mode 3 Big/Fire/Raccoon bodies (Bros, Toad, Peach)
 
 MP_DrawOnePlayer_SlotX:
     STX <MP_Temp0           ; save slot X
@@ -640,11 +727,15 @@ MP_DrawOnePlayer_SlotX:
     CPY #$40                ; need 16 bytes (4 sprites)
     BCS .draw_done_near
 
-    ; Dispatch tile selection by active CHR Mode (<MP_RenderFlags = 0, 1, or 2)
+    ; Dispatch tile selection by active CHR Mode (<MP_RenderFlags = 0, 1, 2, or 3)
     LDA <MP_RenderFlags
     BEQ .tall_mode0
     CMP #$01
     BEQ .tall_mode1
+    CMP #$02
+    BEQ .tall_mode2_jmp
+    JMP .tall_mode3
+.tall_mode2_jmp:
     JMP .tall_mode2
 
     ; === MODE 0 ($B0/$B8): Mixed Small + Tall ===
@@ -737,17 +828,17 @@ MP_DrawOnePlayer_SlotX:
     LDA MP_M2TeammateHead,Y
     STA <Temp_Var5
     LDA MP_M2TeammateBody,Y
-    BNE .set_tall_pair
+    JMP .set_tall_pair
 .m2_frog:
     LDA #$05
     STA <Temp_Var5
     LDA #$21
-    BNE .set_tall_pair
+    JMP .set_tall_pair
 .m2_hammer:
     LDA #$09
     STA <Temp_Var5
     LDA #$25
-    BNE .set_tall_pair
+    JMP .set_tall_pair
 .m2_tanooki:
     LDA #$0D
     STA <Temp_Var5
@@ -758,9 +849,57 @@ MP_DrawOnePlayer_SlotX:
     ORA MP_P_WagCount,X
     BEQ .m2_tan_ground
     LDA #$1D
-    BNE .set_tall_pair
+    JMP .set_tall_pair
 .m2_tan_ground:
     LDA #$29
+    JMP .set_tall_pair
+
+    ; === MODE 3 ($B3/$BB): Hammer Mega (Dedicated Hammer Peach & Hammer Toad + Hammer Bros, Tanooki, Frog!) ===
+.tall_mode3:
+    LDA MP_P_Suit,X
+    CMP #PLAYERSUIT_FROG
+    BEQ .m3_frog
+    CMP #PLAYERSUIT_HAMMER
+    BEQ .m3_hammer
+    CMP #PLAYERSUIT_TANOOKI
+    BEQ .m3_tanooki
+    ; Big / Fire / Raccoon teammate in Mode 3
+    LDY <Temp_Var3
+    LDA MP_M2TeammateHead,Y ; Same head layout: Bros=$01, Toad=$11, Peach=$15!
+    STA <Temp_Var5
+    LDA MP_M3TeammateBody,Y ; Bros=$21, Toad=$31, Peach=$35
+    JMP .set_tall_pair
+.m3_frog:
+    LDA #$05
+    STA <Temp_Var5
+    LDA #$25
+    JMP .set_tall_pair
+.m3_tanooki:
+    LDA #$0D
+    STA <Temp_Var5
+    LDA #$2D
+    JMP .set_tall_pair
+.m3_hammer:
+    ; Dedicated Hammer Peach ($1D/$1F + $39/$3B), Hammer Toad ($19/$1B + $29/$2B), Hammer Bros ($09/$0B + $29/$2B)!
+    LDY <Temp_Var3
+    CPY #$02
+    BEQ .m3_ham_peach
+    CPY #$01
+    BEQ .m3_ham_toad
+    LDA #$09
+    STA <Temp_Var5
+    LDA #$29
+    JMP .set_tall_pair
+.m3_ham_toad:
+    LDA #$19
+    STA <Temp_Var5
+    LDA #$29
+    JMP .set_tall_pair
+.m3_ham_peach:
+    LDA #$1D
+    STA <Temp_Var5
+    LDA #$39
+    JMP .set_tall_pair
 
 .set_tall_pair:
     ; Temp_Var5 = Head L, A = Body L -> fill Temp_Var6 (Head R), Temp_Var7 (Body L), Temp_Var8 (Body R)
@@ -832,66 +971,6 @@ MP_DrawOnePlayer_SlotX:
     ADC #$10                ; 4 sprites emitted (16 bytes)
     STA <MP_OAMCursor
 
-    ; Emit 5th sprite (Flush Raccoon / Tanooki Tail!) ONLY if wearing Raccoon or Tanooki suit
-    LDA MP_P_Suit,X
-    CMP #PLAYERSUIT_RACCOON
-    BEQ .emit_tail
-    CMP #PLAYERSUIT_TANOOKI
-    BNE .tall_done
-.emit_tail:
-    LDY <MP_OAMCursor
-    CPY #$50
-    BCS .tall_done
-
-    ; Compute flush Tail X with edge wraparound guard (+13 facing Left, -5 facing Right)
-    LDA <Temp_Var2
-    AND #SPR_HFLIP
-    BNE .tail_right
-    LDA MP_P_SpriteX,X
-    CMP #$F3
-    BCS .tall_done          ; guard right screen edge wraparound
-    CLC
-    ADC #13                 ; flush against back!
-    JMP .tail_emit_ok
-.tail_right:
-    LDA MP_P_SpriteX,X
-    CMP #$05
-    BCC .tall_done          ; guard left screen edge wraparound
-    SEC
-    SBC #$05                ; flush against back!
-.tail_emit_ok:
-    STA Sprite_RAM+$03,Y
-
-    LDA MP_P_SpriteY,X
-    CLC
-    ADC #16
-    STA Sprite_RAM+$00,Y
-
-    ; Animate 2-frame flapping tail ($3D / $3F) in Modes 1 & 2 when flying, gliding, or tail-whipping!
-    LDA #$3D
-    LDX <MP_RenderFlags
-    BEQ .tail_tile_set      ; Mode 0 has $3D only ($3F is statue fallback)
-    LDX <MP_Temp0
-    LDA MP_P_FlyTime,X
-    ORA MP_P_WagCount,X
-    ORA MP_P_TailAttack,X
-    BEQ .tail_static
-    LDA <Counter_1
-    AND #$04
-    BEQ .tail_static
-    LDA #$3F                ; Tail Frame 2 (flapping!)
-    BNE .tail_tile_set
-.tail_static:
-    LDA #$3D                ; Tail Frame 1 (resting flush!)
-.tail_tile_set:
-    STA Sprite_RAM+$01,Y
-    LDA <Temp_Var2
-    STA Sprite_RAM+$02,Y
-    TYA
-    CLC
-    ADC #$04
-    STA <MP_OAMCursor
-
 .tall_done:
     LDX <MP_Temp0
     RTS
@@ -958,5 +1037,96 @@ MP_DrawOnePlayer_SlotX:
     CLC
     ADC #$10
     STA <MP_OAMCursor
+    LDX <MP_Temp0
+    RTS
+
+; ----------------------------------------------------------------------------
+; MP_DrawOneTail_SlotX (Pass 2: emits Raccoon/Tanooki Tail AFTER all 4 bodies!)
+; Guarantees all 4 players' heads & bodies NEVER flicker on the 8-sprite NES PPU!
+; ----------------------------------------------------------------------------
+MP_DrawOneTail_SlotX:
+    STX <MP_Temp0
+    LDY <MP_OAMCursor
+    CPY #$50
+    BCC .tail_room_ok
+    JMP .tail_done
+.tail_room_ok:
+
+    ; Compute tail attribute (palette + behind + flip)
+    LDA MP_P_ExtDirty,X
+    BNE .tail_ext_pal
+    LDA MP_P_Suit,X
+    CMP #PLAYERSUIT_TANOOKI
+    BEQ .tail_ext_pal
+    LDY MP_PlayerChar,X
+    LDA MP_CharPal,Y
+    ORA MP_P_FlipBits,X
+    STA <Temp_Var2
+    JMP .tail_got_attr
+.tail_ext_pal:
+    JSR MP_SelectSuitPalette_SlotX
+    STA <Temp_Var2
+    LDA MP_P_Behind,X
+    ORA MP_P_SandSink,X
+    BEQ .tail_no_bg
+    LDA <Temp_Var2
+    ORA #SPR_BEHINDBG
+    STA <Temp_Var2
+.tail_no_bg:
+    LDA MP_P_FlipBits,X
+    AND #(SPR_HFLIP | SPR_VFLIP)
+    ORA <Temp_Var2
+    STA <Temp_Var2
+
+.tail_got_attr:
+    LDY <MP_OAMCursor
+    LDA <Temp_Var2
+    AND #SPR_HFLIP
+    BNE .tail_right
+    LDA MP_P_SpriteX,X
+    CMP #$F3
+    BCS .tail_done          ; guard right screen edge wraparound
+    CLC
+    ADC #13                 ; flush against back!
+    JMP .tail_emit_ok
+.tail_right:
+    LDA MP_P_SpriteX,X
+    CMP #$05
+    BCC .tail_done          ; guard left screen edge wraparound
+    SEC
+    SBC #$05                ; flush against back!
+.tail_emit_ok:
+    STA Sprite_RAM+$03,Y
+
+    LDA MP_P_SpriteY,X
+    CLC
+    ADC #16
+    STA Sprite_RAM+$00,Y
+
+    ; Animate 2-frame flapping tail ($3D / $3F) in Modes 1, 2, 3 when flying/gliding/tail-whipping!
+    LDA #$3D
+    LDX <MP_RenderFlags
+    BEQ .tail_tile_set      ; Mode 0 has $3D only
+    LDX <MP_Temp0
+    LDA MP_P_FlyTime,X
+    ORA MP_P_WagCount,X
+    ORA MP_P_TailAttack,X
+    BEQ .tail_static
+    LDA <Counter_1
+    AND #$04
+    BEQ .tail_static
+    LDA #$3F                ; Tail Frame 2 (flapping!)
+    BNE .tail_tile_set
+.tail_static:
+    LDA #$3D                ; Tail Frame 1 (resting flush!)
+.tail_tile_set:
+    STA Sprite_RAM+$01,Y
+    LDA <Temp_Var2
+    STA Sprite_RAM+$02,Y
+    TYA
+    CLC
+    ADC #$04
+    STA <MP_OAMCursor
+.tail_done:
     LDX <MP_Temp0
     RTS

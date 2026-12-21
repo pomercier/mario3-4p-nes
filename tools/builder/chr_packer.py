@@ -828,6 +828,121 @@ def _build_combo_banks(
     out[0xBA * 1024 : 0xBB * 1024] = b2_bytes
     out[0xB2 * 1024 : 0xB3 * 1024] = _swap_1_3_bank(b2_bytes)
 
+    # =========================================================================
+    # MODE 3 ($B3 / $BB): HAMMER SUIT MEGA BANK
+    # Dedicated authentic Hammer Peach (Hammer Helmet + Peach Face/Hair + Armored Shell Dress!)
+    # & Hammer Toad (Hammer Helmet + Toad Face!) + Hammer Bros, Tanooki, Frog & Teammates!
+    # =========================================================================
+    b3 = bytearray(1024)
+
+    def put3(pair_even: int, data: bytes) -> None:
+        b3[pair_even * 16 : pair_even * 16 + 32] = data
+
+    # Hammer Peach Head (16x16, facing LEFT): authentic SMB3 Hammer Bro Helmet + Peach's eyes, pink lips & flowing hair (ZERO mustache!)
+    ham_peach_head = [
+        "................",
+        "................",
+        "....33333333....",
+        "...3222222113...",
+        "..322222221113..",
+        "..333333333113..",
+        ".3323223333113..",
+        ".3332332333113..",
+        "..312312333333..",
+        "..322222233333..",
+        "..32122233333...",
+        "...3223233333...",
+        "....3333113333..",
+        "....3311111333..",
+        "...31311333333..",
+        "................",
+    ]
+    hp_hl, hp_hr = _encode_ascii_16x16(ham_peach_head)
+
+    # Hammer Peach Shell Dress Body (16x16, facing LEFT): Hammer Bro shell armor + white straps + flared Peach dress!
+    ham_peach_body = [
+        "...3113322333...",
+        "...3223322233...",
+        "..32223331133...",
+        "..322231111133..",
+        "...33331222113..",
+        "....3312222213..",
+        "...31132222113..",
+        "..311133223113..",
+        ".31111133311113.",
+        ".31113111111113.",
+        ".31113111113113.",
+        "311131111131113.",
+        "311131113113113.",
+        "311131113113113.",
+        "333333333333333.",
+        "...333.....333..",
+    ]
+    hp_bl, hp_br = _encode_ascii_16x16(ham_peach_body)
+
+    # Hammer Toad Head (16x16, facing LEFT): authentic Hammer Bro Helmet perched cleanly above Toad's cute eyes (ZERO mustache!)
+    ham_toad_head = [
+        "................",
+        "................",
+        "................",
+        "................",
+        "....33333333....",
+        "...3222222113...",
+        "..322222221113..",
+        "..322222221113..",
+        ".3333333333113..",
+        "..332222223113..",
+        "..322323222333..",
+        "..32232322223...",
+        "...3222222233...",
+        "....33333333....",
+        "................",
+        "................",
+    ]
+    ht_hl, ht_hr = _encode_ascii_16x16(ham_toad_head)
+
+    # Heads (16 pairs = $00..$1E):
+    put3(0x00, _get_pair(orig_chr, 0x00, 0x00))  # $01/$03: Bros Big/Fire/Raccoon Head
+    put3(0x02, _get_pair(orig_chr, 0x00, 0x02))
+    put3(0x04, frog_hl)                          # $05/$07: Complete Frog Head
+    put3(0x06, frog_hr)
+    put3(0x08, _get_pair(orig_chr, 0x44, 0x00))  # $09/$0B: Hammer Bros Head (Mario/Luigi)
+    put3(0x0A, _get_pair(orig_chr, 0x44, 0x02))
+    put3(0x0C, _get_pair(orig_chr, 0x40, 0x00))  # $0D/$0F: Tanooki Head
+    put3(0x0E, _get_pair(orig_chr, 0x40, 0x02))
+    put3(0x10, toad_cap_l)                       # $11/$13: Toad Big/Fire/Raccoon Head
+    put3(0x12, toad_cap_r)
+    put3(0x14, peach_hl)                         # $15/$17: Peach Big/Fire/Raccoon Head
+    put3(0x16, peach_hr)
+    put3(0x18, ht_hl)                            # $19/$1B: Hammer Toad Head (Hammer Helmet + Toad face!)
+    put3(0x1A, ht_hr)
+    put3(0x1C, hp_hl)                            # $1D/$1F: Hammer Peach Head (Hammer Helmet + Peach face & hair!)
+    put3(0x1E, hp_hr)
+
+    # Bodies (14 pairs = $20..$3A):
+    put3(0x20, _get_pair(orig_chr, 0x54, 0x18))  # $21/$23: Bros Stand Body
+    put3(0x22, _get_pair(orig_chr, 0x54, 0x1A))
+    put3(0x24, frog_bl)                          # $25/$27: Complete Frog Body
+    put3(0x26, frog_br)
+    put3(0x28, _get_pair(orig_chr, 0x44, 0x04))  # $29/$2B: Hammer Shell Body (Bros + Toad!)
+    put3(0x2A, _get_pair(orig_chr, 0x44, 0x06))
+    put3(0x2C, _get_pair(orig_chr, 0x40, 0x04))  # $2D/$2F: Tanooki Fuzzy Body
+    put3(0x2E, _get_pair(orig_chr, 0x40, 0x06))
+    put3(0x30, toad_body_l)                      # $31/$33: Toad House Body
+    put3(0x32, toad_body_r)
+    put3(0x34, peach_dl)                         # $35/$37: Peach Dress
+    put3(0x36, peach_dr)
+    put3(0x38, hp_bl)                            # $39/$3B: Hammer Peach Armored Shell Dress!
+    put3(0x3A, hp_br)
+
+    # 2-Frame Flush Tail ($3C, $3E):
+    put3(0x3C, tail_f1)                          # $3D: Tail F1
+    put3(0x3E, tail_f2)                          # $3F: Tail F2
+
+    b3_bytes = bytes(b3)
+    out[0xBB * 1024 : 0xBC * 1024] = b3_bytes
+    out[0xB3 * 1024 : 0xB4 * 1024] = _swap_1_3_bank(b3_bytes)
+
 
 # Crisp original 8x8 bitmap font for Character Select UI (Bank $C0, non-Nintendo original glyphs)
 _UI_FONT_GLYPHS: dict[int, list[str]] = {

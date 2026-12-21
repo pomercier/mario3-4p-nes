@@ -271,6 +271,287 @@ MP_CheckThrowWeapon_4P:
     RTS
 
 ; ============================================================================
+; MP_SObjPlayerCollide_4P (Bank 34, called from PRG007 SObj_PlayerCollide)
+; Checks ALL active living players against Special Objects:
+;   Cannonballs, Tank Shells, Piranha/Bowser Fireballs, Enemy Hammers,
+;   Wrenches, Spike Balls, Lasers, Microgoombas, AND the Boss Magic Wand!
+; Preserves X (SpecialObj slot index 0..9).
+; ============================================================================
+MP_SObjPlayerCollide_4P:
+    ; Dispatch Cannonball ($0B) to dedicated 4P stomp-or-hurt handler (every frame, matching vanilla!)
+    LDA SpecialObj_ID,X
+    CMP #SOBJ_CANNONBALL
+    BNE .sobj_not_cannon
+    JMP .sobj_cannonball_entry
+.sobj_not_cannon:
+
+    ; Match vanilla every-other-tick cadence (fast & identical timing for 1P-4P!)
+    TXA
+    CLC
+    ADC <Counter_1
+    LSR A
+    BCC .sobj_ret_near
+
+    ; 1P Solo mode: exact vanilla PRG007 behavior!
+    LDA MP_NumPlayers
+    CMP #$02
+    BCC .sobj_solo_path
+    JMP .sobj_mp
+.sobj_solo_path:
+    ; Remap Bank 0 at $C000 for Player_GetHurt, run vanilla solo routine, return to caller!
+    JSR MP_MapC000_0
+    JMP SObj_PlayerCollide_Solo
+
+.sobj_ret_near:
+    RTS
+
+.sobj_cannonball_entry:
+    LDA MP_NumPlayers
+    CMP #$02
+    BCS .cb_mp
+    JSR MP_MapC000_0
+    JMP SObj_Cannonball_Solo
+
+.cb_mp:
+    LDA SpecialObj_Data,X
+    BNE .sobj_ret_near      ; already stomped!
+    STX <MP_Temp3
+    LDY #$00
+.cb_loop:
+    CPY MP_NumPlayers
+    BCC .cb_in_range
+    LDX <MP_Temp3
+    RTS
+.cb_in_range:
+    LDA MP_P_Active,Y
+    CMP #MP_ACTIVE_ALIVE
+    BEQ .cb_alive_ok
+    JMP .cb_next_near
+.cb_alive_ok:
+    LDA MP_P_IsDying,Y
+    ORA MP_P_OffScreen,Y
+    BEQ .cb_box_ok
+    JMP .cb_next_near
+.cb_box_ok:
+
+    ; Exact vanilla Cannonball AABB (PRG007 Cannonball_YOffset=16/0, Cannonball_YDiffLimit=16/32!)
+    LDA MP_P_Suit,Y
+    BEQ .cb_small
+    LDA MP_P_IsDucking,Y
+    BNE .cb_small
+    LDA #$00
+    STA <MP_Temp0
+    LDA #32
+    STA <MP_Temp1
+    BNE .cb_chk_y
+.cb_small:
+    LDA #16
+    STA <MP_Temp0
+    LDA #16
+    STA <MP_Temp1
+.cb_chk_y:
+    LDA SpecialObj_YLo,X
+    SEC
+    SBC MP_P_Y,Y
+    SEC
+    SBC <MP_Temp0
+    CMP <MP_Temp1
+    BCS .cb_next_near
+
+    LDA SpecialObj_XLo,X
+    CLC
+    ADC #$08
+    SEC
+    SBC MP_P_X,Y
+    CMP #20
+    BCS .cb_next_near
+
+    ; Hit! Check Starman or Stomp from above (YVel >= 0 && cannonballY - VertScroll - 19 >= SpriteY)
+    LDA MP_P_StarInv,Y
+    BNE .cb_stomp
+    LDA MP_P_YVel,Y
+    BMI .cb_hurt_chk
+    LDA SpecialObj_YLo,X
+    SEC
+    SBC Level_VertScroll
+    SEC
+    SBC #19
+    CMP MP_P_SpriteY,Y
+    BCC .cb_hurt_chk
+.cb_stomp:
+    LDA #$01
+    STA SpecialObj_Data,X
+    LDA #$00
+    STA SpecialObj_XVel,X
+    STA SpecialObj_YVel,X
+    LDA #$D0                ; -$30 bounce!
+    STA MP_P_YVel,Y
+    LDA Sound_QPlayer
+    ORA #SND_PLAYERKICK
+    STA Sound_QPlayer
+    LDX <MP_Temp3
+    RTS
+
+.cb_hurt_chk:
+    LDA MP_P_FlashInv,Y
+    ORA MP_P_Statue,Y
+    ORA MP_P_BehindEn,Y
+    BNE .cb_next_near
+    ; Hurt player slot Y directly!
+    JMP .sobj_hurt_player
+
+.cb_next_near:
+    INY
+    JMP .cb_loop
+
+.sobj_mp:
+
+    ; Skip if special object is vertically off-screen
+    LDA <Temp_Var14
+    BNE .sobj_ret
+
+    STX <MP_Temp3           ; preserve SpecialObj slot X
+    LDY #$00                ; Y = player slot (0..MP_NumPlayers-1)
+.sobj_p_loop:
+    CPY MP_NumPlayers
+    BCC .sobj_in_range
+    LDX <MP_Temp3
+.sobj_ret:
+    RTS
+
+.sobj_in_range:
+    LDA MP_P_Active,Y
+    CMP #MP_ACTIVE_ALIVE
+    BNE .sobj_next_near
+
+    ; Skip invulnerable / statue / dying / offscreen / behind-scenery players
+    LDA MP_P_FlashInv,Y
+    ORA MP_P_Statue,Y
+    ORA MP_P_IsDying,Y
+    ORA MP_P_OffScreen,Y
+    ORA MP_P_BehindEn,Y
+    BEQ .sobj_chk_box
+.sobj_next_near:
+    JMP .sobj_next_p
+.sobj_chk_box:
+
+    ; Size class: Small or Ducking -> offset=18, limit=$10; Tall -> offset=10, limit=$16
+    LDA MP_P_Suit,Y
+    BEQ .sobj_small_box
+    LDA MP_P_IsDucking,Y
+    BNE .sobj_small_box
+    LDA #10
+    STA <MP_Temp0           ; Y offset
+    LDA #$16
+    STA <MP_Temp1           ; V limit
+    BNE .sobj_chk_y
+.sobj_small_box:
+    LDA #18
+    STA <MP_Temp0
+    LDA #$10
+    STA <MP_Temp1
+
+.sobj_chk_y:
+    ; Vertical overlap check (exact vanilla PRG007 math)
+    LDA SpecialObj_YLo,X
+    CLC
+    ADC #$08
+    SEC
+    SBC MP_P_Y,Y
+    SEC
+    SBC <MP_Temp0
+    CMP <MP_Temp1
+    BCS .sobj_next_near
+
+    ; Horizontal overlap check (exact vanilla PRG007 math)
+    LDA SpecialObj_XLo,X
+    CLC
+    ADC #$06
+    SEC
+    SBC MP_P_X,Y
+    CMP #16
+    BCS .sobj_next_near
+
+    ; --- HIT DETECTED ON PLAYER SLOT Y! ---
+    LDA SpecialObj_ID,X
+    CMP #SOBJ_MICROGOOMBA
+    BNE .sobj_not_mg
+    LDA #$05
+    STA SpecialObj_Data,X
+    LDX <MP_Temp3
+    RTS
+
+.sobj_not_mg:
+    CMP #$10                ; Boss Magic Wand!
+    BNE .sobj_not_wand
+    INC Level_GetWandState
+    LDA #MUS1_BOSSVICTORY
+    STA Sound_QMusic1
+    LDA #$00
+    STA SpecialObj_ID,X
+    LDX <MP_Temp3
+    RTS
+
+.sobj_not_wand:
+    ; Starman invincible player destroys the projectile in a poof!
+    LDA MP_P_StarInv,Y
+    BEQ .sobj_hurt_player
+    LDA Sound_QPlayer
+    ORA #SND_PLAYERKICK
+    STA Sound_QPlayer
+    LDA #SOBJ_POOF
+    STA SpecialObj_ID,X
+    LDA #$1F
+    STA SpecialObj_Data,X
+    LDX <MP_Temp3
+    RTS
+
+.sobj_hurt_player:
+    ; Hurt player slot Y directly in MP_P_*!
+    LDA MP_P_Suit,Y
+    BEQ .sobj_kill_small
+    CMP #$01
+    BEQ .sobj_to_small
+    ; Suit >= 2 (Fire/Raccoon/Frog/Tanooki/Hammer) -> downgrade to Big (1)
+    LDA #$01
+    BNE .sobj_apply_dmg
+.sobj_to_small:
+    LDA #$00
+.sobj_apply_dmg:
+    STA MP_P_Suit,Y
+    LDA #$71                ; Exact SMB3 damage FlashInv ($71 = 113 frames!)
+    STA MP_P_FlashInv,Y
+    LDA #$03
+    STA MP_P_ExtDirty,Y
+    LDA Sound_QPlayer
+    ORA #SND_PLAYERPIPE
+    STA Sound_QPlayer
+    JMP .sobj_next_p
+
+.sobj_kill_small:
+    ; Small player hit by cannonball / enemy projectile -> individual death!
+    LDA #MP_ACTIVE_DYING
+    STA MP_P_Active,Y
+    LDA #$01
+    STA MP_P_IsDying,Y
+    STA MP_AnyDying
+    LDA #$C8                ; -$38 upward death hop
+    STA MP_P_YVel,Y
+    LDA #$00
+    STA MP_P_XVel,Y
+    STA MP_P_FlashInv,Y
+    STA MP_P_InPipe,Y
+    LDA #$03
+    STA MP_P_ExtDirty,Y
+    LDA Sound_QPlayer
+    ORA #SND_PLAYERPIPE
+    STA Sound_QPlayer
+
+.sobj_next_p:
+    INY
+    JMP .sobj_p_loop
+
+; ============================================================================
 ; 4-PLAYER BOTTOM STATUS BAR HUD & PER-PLAYER SCORE / 1-UP ATTRIBUTION (Bank 34)
 ; ============================================================================
 ; Renders ALL active players (1..4) in player order P1..P4 inside the bottom

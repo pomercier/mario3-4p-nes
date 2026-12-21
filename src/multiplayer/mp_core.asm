@@ -234,14 +234,16 @@ MP_Level_InitPlayers:
     CMP #$C0
     BCS .spawn_leftward
 
-    ; Stagger right: compact slot * 8 (0, 8, 16, 24) in tight Fortress/Boss rooms (Tileset 2),
-    ; or slot * 12 (0, 12, 24, 36) in open levels!
+    ; Stagger right: compact slot * 4 (0, 4, 8, 12) in Airships/Tanks (Tileset 10) so no player
+    ; spawns inside raised wooden ship hulls, slot * 8 in Fortresses (Tileset 2), slot * 12 in open levels!
     TXA
     ASL A
     ASL A                   ; slot * 4
     STA <Temp_Var1
-    ASL A                   ; slot * 8
     LDY Level_Tileset
+    CPY #10
+    BEQ .got_stagger_r      ; Airship/Tank: ultra-compact 0, 4, 8, 12 on safe deck!
+    ASL A                   ; slot * 8
     CPY #$02
     BEQ .got_stagger_r
     CLC
@@ -2739,6 +2741,40 @@ MP_ClampAndUpdateScreenCoords:
     BEQ .do_clamp_l
     JMP .cl_store_sx_off
 .do_clamp_l:
+    ; In active autoscroll levels (Airships, Tanks, 1-4), NEVER teleport a player through a solid wall!
+    ; If autoscroll pushes the left edge > 8px past a blocked player (sx < $F8), trigger clean crush death!
+    LDA Level_AScrlConfig
+    BEQ .do_clamp_l_normal
+    BMI .do_clamp_l_normal
+    ; Check if player was pushed off-left (MP_P_XHi:Lo < Horz_Scroll - 8)
+    LDA MP_P_X,X
+    SEC
+    SBC <Horz_Scroll
+    STA <Temp_Var2
+    LDA MP_P_XHi,X
+    SBC <Horz_Scroll_Hi
+    BPL .do_clamp_l_normal  ; still >= Horz_Scroll (0..11px from left edge -> gentle nudge ok)
+    LDA <Temp_Var2
+    CMP #$F4                ; >= 12px behind scrolling left edge -> crushed against solid hull/wall!
+    BCS .do_clamp_l_normal
+    ; Trigger individual autoscroll crush death (prevents walking inside Airship hulls!)
+    LDA #MP_ACTIVE_DYING
+    STA MP_P_Active,X
+    LDA #$01
+    STA MP_P_IsDying,X
+    STA MP_AnyDying
+    LDA #$C8
+    STA MP_P_YVel,X
+    LDA #$00
+    STA MP_P_XVel,X
+    STA MP_P_FlashInv,X
+    LDA #$03
+    STA MP_P_ExtDirty,X
+    LDA Sound_QPlayer
+    ORA #SND_PLAYERPIPE
+    STA Sound_QPlayer
+    JMP .cl_store_sx_off
+.do_clamp_l_normal:
     LDA <Horz_Scroll
     CLC
     ADC #$0C

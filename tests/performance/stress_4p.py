@@ -33,8 +33,8 @@ def main() -> int:
             errors.append(f"OAM fairness not exact [16,16,16,16]: {res.get('oam_first')}")
         if res.get("max_spr", 99) > 64:
             errors.append(f"OAM overflow: {res.get('max_spr')} > 64")
-        if res.get("mega_chr_bank") not in (0xB1, 0xB2, 0xB9, 0xBA):
-            errors.append(f"Expected Mega All-Suits CHR bank ($B1/$B2/$B9/$BA), got {hex(res.get('mega_chr_bank',0))}")
+        if res.get("mega_chr_bank") not in (0xB1, 0xB2, 0xB3, 0xB9, 0xBA, 0xBB):
+            errors.append(f"Expected Mega All-Suits CHR bank ($B1-$B3/$B9-$BB), got {hex(res.get('mega_chr_bank',0))}")
         for flag in ["chars_intact", "still_in_game", "wipeout_clean_map"]:
             if not res.get(flag):
                 errors.append(f"Stress check failed: {flag}")
