@@ -285,6 +285,81 @@ Read_Joypad_Loop:
         "PRG031 Four Score & fixed bank 63 trampolines",
     )
 
+    # Zero-byte NMI OAM DMA lag-frame guard in PRG031:
+    # Vanilla SMB3 runs STA SPR_DMA BEFORE checking VBlank_Tick != 0!
+    # On any lag frame (e.g. 4P Raccoon flying simultaneously), Sprite_RAM has been
+    # cleared to $F8 and not yet refilled, causing NMI to DMA an empty OAM (30 Hz flicker!).
+    # Moving VBlank_Tick check BEFORE SPR_DMA preserves the previous complete OAM frame
+    # with 0 extra bytes in Bank 63! (A is already $00 when BNE falls through.)
+    _patch_once(
+        p31,
+        """\tLDA #$00\t ; A = 0
+\tSTA PPU_CTL2\t ; Hide sprites and bg (most importantly)
+\tSTA PPU_SPR_ADDR ; Resets to sprite 0 in memory
+\tLDA #$02\t ; A = 2
+\tSTA SPR_DMA\t ; DMA sprites from RAM @ $200 (probably trying to blank them out)
+\tJSR PT2_Full_CHRROM_Switch\t ; Set up PT2 (Sprites) CHRROM
+
+\tLDA <VBlank_Tick\t
+\tBNE PRG031_F51D\t \t; If VBlank_Tick <> 0, jump to PRG031_F51D""",
+        """\tLDA #$00\t ; A = 0
+\tSTA PPU_CTL2\t ; Hide sprites and bg (most importantly)
+\tJSR PT2_Full_CHRROM_Switch\t ; Set up PT2 (Sprites) CHRROM
+
+\tLDA <VBlank_Tick\t
+\tBNE PRG031_F51D\t \t; If lag frame, keep previous complete OAM (ZERO 30Hz flicker!)
+\tSTA PPU_SPR_ADDR ; Resets to sprite 0 in memory (A=0)
+\tLDA #$02\t ; A = 2
+\tSTA SPR_DMA\t ; DMA sprites from RAM @ $200""",
+        "PRG031_F4E3 zero-byte NMI OAM DMA lag-frame guard (Normal)",
+    )
+    _patch_once(
+        p31,
+        """\tLDA #$00\t ; A = 0
+\tSTA PPU_CTL2\t ; Hide sprites and bg (most importantly)
+\tSTA PPU_SPR_ADDR ; Resets to sprite 0 in memory
+\tLDA #$02\t ; A = 2
+\tSTA SPR_DMA\t ; DMA sprites from RAM @ $200 (probably trying to blank them out)
+\tJSR PT2_Full_CHRROM_Switch\t ; Set up PT2 (Sprites) CHRROM
+
+\tLDA <VBlank_Tick\t 
+\tBNE PRG031_F5D3\t \t\t; If VBlank_Tick <> 0, jump to PRG031_F5D3""",
+        """\tLDA #$00\t ; A = 0
+\tSTA PPU_CTL2\t ; Hide sprites and bg (most importantly)
+\tJSR PT2_Full_CHRROM_Switch\t ; Set up PT2 (Sprites) CHRROM
+
+\tLDA <VBlank_Tick\t 
+\tBNE PRG031_F5D3\t \t\t; If lag frame, keep previous complete OAM
+\tSTA PPU_SPR_ADDR ; Resets to sprite 0 in memory (A=0)
+\tLDA #$02\t ; A = 2
+\tSTA SPR_DMA\t ; DMA sprites from RAM @ $200""",
+        "PRG031 zero-byte NMI OAM DMA lag-frame guard (32PixPart)",
+    )
+    _patch_once(
+        p31,
+        """\tLDA #$00\t ; A = 0
+\tSTA PPU_CTL2\t ; Hide sprites and bg (most importantly)
+\tSTA PPU_SPR_ADDR ; Resets to sprite 0 in memory
+
+\tLDA #$02\t ; A = 2
+\tSTA SPR_DMA\t ; DMA sprites from RAM @ $200 (probably trying to blank them out)
+\tJSR PT2_Full_CHRROM_Switch\t ; Set up PT2 (Sprites) CHRROM
+
+\tLDA <VBlank_Tick
+\tBNE PRG031_F6BC\t \t\t; If VBlank_Tick <> 0, jump to PRG031_F6BC""",
+        """\tLDA #$00\t ; A = 0
+\tSTA PPU_CTL2\t ; Hide sprites and bg (most importantly)
+\tJSR PT2_Full_CHRROM_Switch\t ; Set up PT2 (Sprites) CHRROM
+
+\tLDA <VBlank_Tick
+\tBNE PRG031_F6BC\t \t\t; If lag frame, keep previous complete OAM
+\tSTA PPU_SPR_ADDR ; Resets to sprite 0 in memory (A=0)
+
+\tLDA #$02\t ; A = 2
+\tSTA SPR_DMA\t ; DMA sprites from RAM @ $200""",
+        "PRG031 zero-byte NMI OAM DMA lag-frame guard (Vertical)",
+    )
+
     # =========================================================================
     # 2. PRG030 (Fixed Bank 62, $8000-$9FFF): Session Init, Char Select,
     #    Shared Map_Completions, Level Exit Commit, & Hot 4P Loop Driver

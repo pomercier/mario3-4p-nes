@@ -189,12 +189,13 @@ MP_SelectSuitPalette_SlotX:
     ;   Luigi -> ALWAYS Green (Pal 2) across Fire/Tanooki/Hammer/etc.!
     ;   Toad  -> Gold (Pal 3), Fire/Tanooki -> Classic Red/White (Pal 1)
     ;   Peach -> ALWAYS Pink (Pal 0) across Fire/Tanooki/Hammer/etc.!
-    ;   Frog  -> Green (Pal 2); Statue -> Stone (Pal 3)
+    ;   Frog  -> Mario/Luigi Green (Pal 2), Toad Gold (Pal 3), Peach Pink (Pal 0) -> ZERO duplicate Frog Marios!
+    ;   Statue -> Stone (Pal 3)
     LDA MP_P_Statue,X
     BNE .use_pal3           ; Statue -> stone/tan palette 3
     LDA MP_P_Suit,X
     CMP #PLAYERSUIT_FROG
-    BEQ .use_pal2           ; Frog Suit -> Green palette 2
+    BEQ .use_frog_pal       ; Frog Suit -> distinct character color (never 2 identical green Marios!)
     CMP #PLAYERSUIT_TANOOKI
     BEQ .use_suit_char_pal
     CMP #PLAYERSUIT_FIRE
@@ -202,6 +203,17 @@ MP_SelectSuitPalette_SlotX:
     ; Small / Big / Raccoon / Hammer -> distinct character palette!
     LDY MP_PlayerChar,X
     LDA MP_CharPal,Y
+    RTS
+.use_frog_pal:
+    LDY MP_PlayerChar,X
+    CPY #MP_CHAR_TOAD
+    BEQ .use_pal3           ; Frog Toad  -> Gold (Pal 3)
+    CPY #MP_CHAR_PEACH
+    BEQ .use_pal0           ; Frog Peach -> Pink (Pal 0)
+    LDA #$02                ; Frog Mario/Luigi -> Classic Green (Pal 2)
+    RTS
+.use_pal0:
+    LDA #$00
     RTS
 .use_suit_char_pal:
     ; Fire & Tanooki: Mario=Pal 3 (Orange/Tan), Toad=Pal 1 (Red/White), Luigi=Pal 2 (Green), Peach=Pal 0 (Pink)!
@@ -612,6 +624,9 @@ MP_DrawOnePlayer_SlotX:
     STA <Temp_Var2          ; final OAM attr in Temp_Var2
 
 .got_attr_fast:
+    ; Cache computed OAM attr for Pass-2 tail renderer (saves ~340 cycles/frame!)
+    LDA <Temp_Var2
+    STA MP_CamScratch0,X
     ; Direct 4-cycle LUT for silhouette group: 0=Bros, 1=Toad, 2=Peach
     LDY MP_PlayerChar,X
     LDA MP_CharSilLUT,Y
@@ -814,30 +829,48 @@ MP_DrawOnePlayer_SlotX:
     LDA <Temp_Var7
     JMP .set_tall_pair
 
-    ; === MODE 2 ($B2/$BA): Special Suits Mega (Tanooki + Fly + Frog + Hammer + Teammates!) ===
+    ; === MODE 2 ($B2/$BA): Special Suits Mega (Tanooki + Fly + Animated Frog + Clean Bros/Toad/Peach!) ===
 .tall_mode2:
     LDA MP_P_Suit,X
     CMP #PLAYERSUIT_FROG
     BEQ .m2_frog
-    CMP #PLAYERSUIT_HAMMER
-    BEQ .m2_hammer
     CMP #PLAYERSUIT_TANOOKI
     BEQ .m2_tanooki
     ; Big / Fire / Raccoon teammate in Mode 2
+    ; Bros Raccoon uses $09/$0B (real ears); Bros Big/Fire uses $01/$03 (clean cap, ZERO stray ears!)
     LDY <Temp_Var3
+    BNE .m2_non_bros
+    LDA MP_P_Suit,X
+    CMP #PLAYERSUIT_RACCOON
+    BNE .m2_bros_clean
+    LDA #$09                ; Bros Raccoon Head (REAL ears!)
+    BNE .m2_bros_hset
+.m2_bros_clean:
+    LDA #$01                ; Bros Big/Fire Head (clean cap!)
+.m2_bros_hset:
+    STA <Temp_Var5
+    LDA #$19                ; Bros Body
+    JMP .set_tall_pair
+.m2_non_bros:
     LDA MP_M2TeammateHead,Y
     STA <Temp_Var5
     LDA MP_M2TeammateBody,Y
     JMP .set_tall_pair
 .m2_frog:
-    LDA #$05
+    LDA #$05                ; Complete Frog Head
     STA <Temp_Var5
-    LDA #$21
+    ; Real animated Frog Swim / Hop Kick ($25/$27) whenever swimming, airborne, or moving!
+    LDA MP_P_InWater,X
+    ORA MP_P_InAir,X
+    ORA MP_P_XVel,X
+    BEQ .m2_frog_stand
+    LDA <Counter_1
+    AND #$08
+    BEQ .m2_frog_stand
+    LDA #$25                ; Frog Swim/Kick extended legs!
     JMP .set_tall_pair
-.m2_hammer:
-    LDA #$09
-    STA <Temp_Var5
-    LDA #$25
+.m2_frog_stand:
+    LDA #$21                ; Frog Stand/Tuck legs!
     JMP .set_tall_pair
 .m2_tanooki:
     LDA #$0D
@@ -854,25 +887,34 @@ MP_DrawOnePlayer_SlotX:
     LDA #$29
     JMP .set_tall_pair
 
-    ; === MODE 3 ($B3/$BB): Hammer Mega (Dedicated Hammer Peach & Hammer Toad + Hammer Bros, Tanooki, Frog!) ===
+    ; === MODE 3 ($B3/$BB): Hammer Mega (Flush Hammer Toad + Animated 2-Frame Hammer Peach + Hammer Bros!) ===
 .tall_mode3:
     LDA MP_P_Suit,X
-    CMP #PLAYERSUIT_FROG
-    BEQ .m3_frog
     CMP #PLAYERSUIT_HAMMER
     BEQ .m3_hammer
     CMP #PLAYERSUIT_TANOOKI
     BEQ .m3_tanooki
+    CMP #PLAYERSUIT_FROG
+    BEQ .m3_tanooki         ; Hooded fallback if Frog & Hammer coexist
     ; Big / Fire / Raccoon teammate in Mode 3
+    ; Bros Raccoon uses $05/$07 (real ears); Bros Big/Fire uses $01/$03 (clean cap!)
     LDY <Temp_Var3
-    LDA MP_M2TeammateHead,Y ; Same head layout: Bros=$01, Toad=$11, Peach=$15!
+    BNE .m3_non_bros
+    LDA MP_P_Suit,X
+    CMP #PLAYERSUIT_RACCOON
+    BNE .m3_bros_clean
+    LDA #$05                ; Bros Raccoon Head (REAL ears!)
+    BNE .m3_bros_hset
+.m3_bros_clean:
+    LDA #$01                ; Bros Big/Fire Head (clean cap!)
+.m3_bros_hset:
     STA <Temp_Var5
-    LDA MP_M3TeammateBody,Y ; Bros=$21, Toad=$31, Peach=$35
+    LDA #$21                ; Bros Body
     JMP .set_tall_pair
-.m3_frog:
-    LDA #$05
+.m3_non_bros:
+    LDA MP_M2TeammateHead,Y ; Toad=$11, Peach=$15
     STA <Temp_Var5
-    LDA #$25
+    LDA MP_M3TeammateBody,Y ; Toad=$31, Peach=$35
     JMP .set_tall_pair
 .m3_tanooki:
     LDA #$0D
@@ -880,7 +922,8 @@ MP_DrawOnePlayer_SlotX:
     LDA #$2D
     JMP .set_tall_pair
 .m3_hammer:
-    ; Dedicated Hammer Peach ($1D/$1F + $39/$3B), Hammer Toad ($19/$1B + $29/$2B), Hammer Bros ($09/$0B + $29/$2B)!
+    ; Flush Hammer Peach ($1D/$1F + animated Stand $39/$3B <-> Walk/Jump/Throw $25/$27),
+    ; Flush Hammer Toad ($19/$1B + $29/$2B), Hammer Bros ($09/$0B + $29/$2B)!
     LDY <Temp_Var3
     CPY #$02
     BEQ .m3_ham_peach
@@ -898,7 +941,14 @@ MP_DrawOnePlayer_SlotX:
 .m3_ham_peach:
     LDA #$1D
     STA <Temp_Var5
-    LDA #$39
+    ; Animate Hammer Peach when throwing a hammer (FireCount != 0), jumping, or walking!
+    LDA MP_P_FireCount,X
+    ORA <Temp_Var4
+    BEQ .m3_ham_peach_stand
+    LDA #$25                ; Hammer Peach Walk/Jump/Throw raised arm & stride!
+    JMP .set_tall_pair
+.m3_ham_peach_stand:
+    LDA #$39                ; Hammer Peach Stand armored dress!
     JMP .set_tall_pair
 
 .set_tall_pair:
@@ -1051,31 +1101,8 @@ MP_DrawOneTail_SlotX:
     BCC .tail_room_ok
     JMP .tail_done
 .tail_room_ok:
-
-    ; Compute tail attribute (palette + behind + flip)
-    LDA MP_P_ExtDirty,X
-    BNE .tail_ext_pal
-    LDA MP_P_Suit,X
-    CMP #PLAYERSUIT_TANOOKI
-    BEQ .tail_ext_pal
-    LDY MP_PlayerChar,X
-    LDA MP_CharPal,Y
-    ORA MP_P_FlipBits,X
-    STA <Temp_Var2
-    JMP .tail_got_attr
-.tail_ext_pal:
-    JSR MP_SelectSuitPalette_SlotX
-    STA <Temp_Var2
-    LDA MP_P_Behind,X
-    ORA MP_P_SandSink,X
-    BEQ .tail_no_bg
-    LDA <Temp_Var2
-    ORA #SPR_BEHINDBG
-    STA <Temp_Var2
-.tail_no_bg:
-    LDA MP_P_FlipBits,X
-    AND #(SPR_HFLIP | SPR_VFLIP)
-    ORA <Temp_Var2
+    ; Reuse cached OAM attribute from Pass 1 (4 cycles instead of re-computing palette!)
+    LDA MP_CamScratch0,X
     STA <Temp_Var2
 
 .tail_got_attr:

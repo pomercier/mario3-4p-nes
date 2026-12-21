@@ -3,10 +3,10 @@
 ## Final Validated Release Checkpoint
 - **Original ROM (untouched)**: `Super Mario Bros. 3 (USA) (Rev 1).nes` — SHA-256 `1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9`
 - **Final ROM**: `Super Mario Bros. 3 - 4 Players.nes` (786,448 bytes, 512KB PRG + 256KB CHR, stock Mapper 4 MMC3 NES-TSROM, `NMI=$F486 RESET=$FF3F IRQ=$F795`)
-- **Final SHA-256**: `5ed4a4a45f01b3b1e33e0b3ea3a7347a3b858222c72272b53b1a794f4aeb06f8`
+- **Final SHA-256**: `bcc940de988c1e6402c61c697a89820937a51c80884e5aeef3b2c32429ed4ec4`
 - **Golden Backup**: `artifacts/golden/Super Mario Bros. 3 - 4 Players.golden.nes` & `build/golden/Super Mario Bros. 3 - 4 Players.nes` (identical SHA-256)
-- **xdelta3 Binary Patch**: `patches/Super Mario Bros. 3 - 4 Players.xdelta` (`27,876` bytes, SHA-256 `4531361eff22cdd9405454303dc14613160d5ab24b47cef1011a7e8b5050b04d`, round-trip verified)
-- **IPS Binary Patch**: `patches/Super Mario Bros. 3 - 4 Players.ips` (`591,052` bytes, SHA-256 `54509a75367731ef2c9eca1de530f08905ed1d53785053fb772dff8c53faa20d`, round-trip verified)
+- **xdelta3 Binary Patch**: `patches/Super Mario Bros. 3 - 4 Players.xdelta` (`28,043` bytes, SHA-256 `93b1077a66d50fff950056968466c36fe0dda1134117dac0acfcf0701ca694f8`, round-trip verified)
+- **IPS Binary Patch**: `patches/Super Mario Bros. 3 - 4 Players.ips` (`591,052` bytes, SHA-256 `ec028b9b362e8b3df9ceaa58a7a24effe49ef65abf5d544e39bfcebe39663aea`, round-trip verified)
 - **Ultra-Varied 4P Showcase Video**: `artifacts/smb3_4p_showcase.mp4` (93.57s, 5,614 frames @ 60 FPS, 16 multi-world segments across all 8 worlds including live Reserve Fire Flower entry, Raccoon Flying L/R, 4-Tile Jizo Statue, Frog/Hammer/Tanooki, W5-Tower Castle, W7-1 Pipe World, Airship, Tank Armada & Final Bowser)
 - **Build Command**: `./compile.sh` or `python3 build.py "Super Mario Bros. 3 (USA) (Rev 1).nes" "Super Mario Bros. 3 - 4 Players.nes" --symbols`
 

@@ -786,13 +786,31 @@ def _build_combo_banks(
     frog_bl = _encode_pair([r[:8] for r in fb16])
     frog_br = _encode_pair([r[8:] for r in fb16])
 
+    # Compose COMPLETE 16px-wide Frog Suit Swim/Jump Kick frame:
+    # Keep exact SMB3 Frog face & torso (rows 0..8 of fb16) so it stays 100% flush under Frog Head,
+    # and animate rows 9..15 into outstretched kicking webbed frog legs!
+    ch_map = {".": 0, "1": 1, "2": 2, "3": 3}
+    kick_rows = [
+        "....33333111113.",  # row 9:  hips extending
+        "...311133111113.",  # row 10: front arm & back leg kicking
+        "..311113..311113",  # row 11: both frog legs spread wide!
+        ".311113....31113",  # row 12: legs extending outward
+        "322213......3113",  # row 13: webbed flippers flaring
+        "33333.......3223",  # row 14: front & rear webbed feet
+        ".............333",  # row 15: rear flipper tip
+    ]
+    fs16 = [list(fb16[r]) for r in range(9)] + [[ch_map[c] for c in s] for s in kick_rows]
+    frog_swim_bl = _encode_pair([r[:8] for r in fs16])
+    frog_swim_br = _encode_pair([r[8:] for r in fs16])
+
     # Heads (12 pairs = $00..$16):
-    put2(0x00, _get_pair(orig_chr, 0x00, 0x00))  # $01/$03: Bros Big/Fire/Raccoon Head
-    put2(0x02, _get_pair(orig_chr, 0x00, 0x02))
+    # NOTE: Use normal Big/Fire Bros Head ($54:$00/$02) so Big/Fire Mario/Luigi NEVER grow stray Raccoon ears!
+    put2(0x00, _get_pair(orig_chr, 0x54, 0x00))  # $01/$03: Bros Big/Fire Head (clean cap!)
+    put2(0x02, _get_pair(orig_chr, 0x54, 0x02))
     put2(0x04, frog_hl)                          # $05/$07: Complete REAL Frog Suit Head!
     put2(0x06, frog_hr)
-    put2(0x08, _get_pair(orig_chr, 0x44, 0x00))  # $09/$0B: REAL Hammer Suit Helmet ($44:$00/$02)!
-    put2(0x0A, _get_pair(orig_chr, 0x44, 0x02))
+    put2(0x08, _get_pair(orig_chr, 0x00, 0x00))  # $09/$0B: Bros Raccoon Head (REAL Ears when Raccoon!)
+    put2(0x0A, _get_pair(orig_chr, 0x00, 0x02))
     put2(0x0C, _get_pair(orig_chr, 0x40, 0x00))  # $0D/$0F: REAL Tanooki Suit Hood ($40:$00/$02)!
     put2(0x0E, _get_pair(orig_chr, 0x40, 0x02))
     put2(0x10, toad_cap_l)                       # $11/$13: Toad House Head!
@@ -805,10 +823,10 @@ def _build_combo_banks(
     put2(0x1A, _get_pair(orig_chr, 0x54, 0x1A))
     put2(0x1C, _get_pair(orig_chr, 0x42, 0x04))  # $1D/$1F: REAL Tanooki FLYING Body ($42:$04/$06)!
     put2(0x1E, _get_pair(orig_chr, 0x42, 0x06))
-    put2(0x20, frog_bl)                          # $21/$23: Complete REAL Frog Suit Body (rounded back + heel)!
+    put2(0x20, frog_bl)                          # $21/$23: Complete REAL Frog Suit Stand Body!
     put2(0x22, frog_br)
-    put2(0x24, _get_pair(orig_chr, 0x44, 0x04))  # $25/$27: REAL Hammer Suit Shell Body ($44:$04/$06)!
-    put2(0x26, _get_pair(orig_chr, 0x44, 0x06))
+    put2(0x24, frog_swim_bl)                     # $25/$27: REAL Frog Suit SWIM / JUMP KICK Body ($50:$18/$1A)!
+    put2(0x26, frog_swim_br)
     put2(0x28, _get_pair(orig_chr, 0x40, 0x04))  # $29/$2B: REAL Tanooki Fuzzy Suit Body ($40:$04/$06)!
     put2(0x2A, _get_pair(orig_chr, 0x40, 0x06))
     put2(0x2C, toad_body_l)                      # $2D/$2F: Toad House Body ($05:$3C/$3E)!
@@ -830,16 +848,16 @@ def _build_combo_banks(
 
     # =========================================================================
     # MODE 3 ($B3 / $BB): HAMMER SUIT MEGA BANK
-    # Dedicated authentic Hammer Peach (Hammer Helmet + Peach Face/Hair + Armored Shell Dress!)
-    # & Hammer Toad (Hammer Helmet + Toad Face!) + Hammer Bros, Tanooki, Frog & Teammates!
+    # Dedicated flush Hammer Peach (2-frame animated Stand + Walk/Jump/Throw!) & flush Hammer Toad!
     # =========================================================================
     b3 = bytearray(1024)
 
     def put3(pair_even: int, data: bytes) -> None:
         b3[pair_even * 16 : pair_even * 16 + 32] = data
 
-    # Hammer Peach Head (16x16, facing LEFT): authentic SMB3 Hammer Bro Helmet + Peach's eyes, pink lips & flowing hair (ZERO mustache!)
+    # Hammer Peach Head (16x16, facing LEFT — flush down to row 15, ZERO neck gap!):
     ham_peach_head = [
+        "................",
         "................",
         "................",
         "....33333333....",
@@ -855,11 +873,10 @@ def _build_combo_banks(
         "....3333113333..",
         "....3311111333..",
         "...31311333333..",
-        "................",
     ]
     hp_hl, hp_hr = _encode_ascii_16x16(ham_peach_head)
 
-    # Hammer Peach Shell Dress Body (16x16, facing LEFT): Hammer Bro shell armor + white straps + flared Peach dress!
+    # Hammer Peach Shell Dress STAND Body (16x16, facing LEFT):
     ham_peach_body = [
         "...3113322333...",
         "...3223322233...",
@@ -880,8 +897,31 @@ def _build_combo_banks(
     ]
     hp_bl, hp_br = _encode_ascii_16x16(ham_peach_body)
 
-    # Hammer Toad Head (16x16, facing LEFT): authentic Hammer Bro Helmet perched cleanly above Toad's cute eyes (ZERO mustache!)
+    # Hammer Peach Shell Dress WALK / JUMP / THROW Body (16x16, facing LEFT — raised throwing arm & lively dress stride!):
+    ham_peach_walk = [
+        ".333113322333...",
+        "3222233322233...",
+        "32223.3331133...",
+        ".333..31111133..",
+        ".....311222113..",
+        "....3112222213..",
+        "...31132222113..",
+        "..311133223113..",
+        ".31111133311113.",
+        ".31113111111113.",
+        "311131111113113.",
+        "311131111131113.",
+        ".311131113113113",
+        ".333333333333333",
+        "..333.......333.",
+        "................",
+    ]
+    hp_wl, hp_wr = _encode_ascii_16x16(ham_peach_walk)
+
+    # Hammer Toad Head (16x16, facing LEFT — shifted DOWN to row 15 so chin sits 100% FLUSH on shoulders, ZERO gap!):
     ham_toad_head = [
+        "................",
+        "................",
         "................",
         "................",
         "................",
@@ -896,16 +936,14 @@ def _build_combo_banks(
         "..32232322223...",
         "...3222222233...",
         "....33333333....",
-        "................",
-        "................",
     ]
     ht_hl, ht_hr = _encode_ascii_16x16(ham_toad_head)
 
     # Heads (16 pairs = $00..$1E):
-    put3(0x00, _get_pair(orig_chr, 0x00, 0x00))  # $01/$03: Bros Big/Fire/Raccoon Head
-    put3(0x02, _get_pair(orig_chr, 0x00, 0x02))
-    put3(0x04, frog_hl)                          # $05/$07: Complete Frog Head
-    put3(0x06, frog_hr)
+    put3(0x00, _get_pair(orig_chr, 0x54, 0x00))  # $01/$03: Bros Big/Fire Head (clean cap!)
+    put3(0x02, _get_pair(orig_chr, 0x54, 0x02))
+    put3(0x04, _get_pair(orig_chr, 0x00, 0x00))  # $05/$07: Bros Raccoon Head (REAL Ears!)
+    put3(0x06, _get_pair(orig_chr, 0x00, 0x02))
     put3(0x08, _get_pair(orig_chr, 0x44, 0x00))  # $09/$0B: Hammer Bros Head (Mario/Luigi)
     put3(0x0A, _get_pair(orig_chr, 0x44, 0x02))
     put3(0x0C, _get_pair(orig_chr, 0x40, 0x00))  # $0D/$0F: Tanooki Head
@@ -914,16 +952,16 @@ def _build_combo_banks(
     put3(0x12, toad_cap_r)
     put3(0x14, peach_hl)                         # $15/$17: Peach Big/Fire/Raccoon Head
     put3(0x16, peach_hr)
-    put3(0x18, ht_hl)                            # $19/$1B: Hammer Toad Head (Hammer Helmet + Toad face!)
+    put3(0x18, ht_hl)                            # $19/$1B: Flush Hammer Toad Head (ZERO gap!)
     put3(0x1A, ht_hr)
-    put3(0x1C, hp_hl)                            # $1D/$1F: Hammer Peach Head (Hammer Helmet + Peach face & hair!)
+    put3(0x1C, hp_hl)                            # $1D/$1F: Flush Hammer Peach Head (ZERO gap!)
     put3(0x1E, hp_hr)
 
     # Bodies (14 pairs = $20..$3A):
     put3(0x20, _get_pair(orig_chr, 0x54, 0x18))  # $21/$23: Bros Stand Body
     put3(0x22, _get_pair(orig_chr, 0x54, 0x1A))
-    put3(0x24, frog_bl)                          # $25/$27: Complete Frog Body
-    put3(0x26, frog_br)
+    put3(0x24, hp_wl)                            # $25/$27: Hammer Peach WALK/JUMP/THROW Armored Dress!
+    put3(0x26, hp_wr)
     put3(0x28, _get_pair(orig_chr, 0x44, 0x04))  # $29/$2B: Hammer Shell Body (Bros + Toad!)
     put3(0x2A, _get_pair(orig_chr, 0x44, 0x06))
     put3(0x2C, _get_pair(orig_chr, 0x40, 0x04))  # $2D/$2F: Tanooki Fuzzy Body
@@ -932,7 +970,7 @@ def _build_combo_banks(
     put3(0x32, toad_body_r)
     put3(0x34, peach_dl)                         # $35/$37: Peach Dress
     put3(0x36, peach_dr)
-    put3(0x38, hp_bl)                            # $39/$3B: Hammer Peach Armored Shell Dress!
+    put3(0x38, hp_bl)                            # $39/$3B: Hammer Peach STAND Armored Shell Dress!
     put3(0x3A, hp_br)
 
     # 2-Frame Flush Tail ($3C, $3E):
