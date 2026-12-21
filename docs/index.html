@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Play Super Mario Bros. 3 on NES with up to four simultaneous players. Verify and patch your original USA Rev 1 ROM locally in your browser.">
+  <title>Mario 3 4P NES — Four players. All 8 worlds.</title>
+  <link rel="stylesheet" href="./patcher.css">
+  <script defer src="./patcher.js"></script>
+</head>
+<body>
+  <nav>
+    <a class="brand" href="#top">MARIO3<span>4P</span> / NES</a>
+    <div>
+      <a href="#play">Play</a>
+      <a href="#gallery">Gameplay</a>
+      <a href="https://github.com/pomercier/mario3-4p-nes">GitHub ↗</a>
+    </div>
+  </nav>
+  <main id="top">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="live"></span> V1.0.0 · STOCK NES NTSC · MMC3</p>
+        <h1>Four players.<br><span>All 8 worlds.</span></h1>
+        <p>Choose Mario, Luigi, Toad, or Princess Peach on any controller. Play the complete Super Mario Bros. 3 simultaneously on stock NTSC NES hardware with Four Score.</p>
+        <ul class="players" aria-label="Playable characters">
+          <li>Mario</li>
+          <li>Luigi</li>
+          <li>Toad</li>
+          <li>Peach</li>
+        </ul>
+        <a class="primary" href="#play">Get the patcher ↓</a>
+      </div>
+      <div class="hero-media">
+        <img src="./media/gameplay/raccoon-flying-right.png" alt="Mario, Luigi, Toad, and Peach flying together in Super Mario Bros. 3">
+        <div class="screen-caption">WORLD 1–1 <span>● 4 PLAYER CO-OP</span></div>
+      </div>
+    </header>
+
+    <section class="stats" aria-label="Verified release statistics">
+      <div><strong>64/64</strong><small>Character permutations in live gameplay</small></div>
+      <div><strong>8 / 8</strong><small>Worlds &amp; all transformations</small></div>
+      <div><strong>0 lag</strong><small>Frames on 4P World 1–1 (stock 2A03)</small></div>
+      <div><strong>100%</strong><small>Exact 1P solo physics parity</small></div>
+    </section>
+
+    <section class="hardware">
+      <div>
+        <p class="eyebrow">HIGHLIGHTS · V1.0.0</p>
+        <h2>True 4-player co-op across every suit, castle, airship &amp; boss</h2>
+        <p>Includes a 4-player Character Select screen with authentic Toad House Toad and Ending Peach, identical physics across all four characters, player-on-player head-bounces, cooperative horizontal &amp; tolerant vertical cameras, 4-player bottom Status Bar HUD, team-wide World Map Reserve items, individual lives &amp; safe $71 respawns, and 3-mode dynamic CHR rendering with 4-way OAM fairness.</p>
+      </div>
+      <a class="secondary" href="https://github.com/pomercier/mario3-4p-nes/releases/latest">Release notes ↗</a>
+    </section>
+
+    <section id="play" class="patch-grid">
+      <div class="converter" aria-labelledby="converter-title">
+        <p class="eyebrow">01 / BUILD YOUR GAME</p>
+        <h2 id="converter-title">Online ROM patcher</h2>
+        <div id="drop-zone" class="slot">
+          <span class="drop-icon" aria-hidden="true">↓</span>
+          <button id="choose" type="button" disabled>Choose original ROM</button>
+          <input id="rom-file" type="file" accept=".nes" hidden>
+          <p>or drag and drop your .nes file here</p>
+        </div>
+        <p id="status" role="status" aria-live="polite">Your ROM stays in this browser.</p>
+        <a id="download" class="download" download="Super Mario Bros. 3 - 4 Players.nes" hidden>Download Super Mario Bros. 3 - 4 Players.nes</a>
+        <noscript>This patcher requires JavaScript to verify and convert your ROM.</noscript>
+        <p class="privacy">LOCAL PROCESSING · NO ACCOUNT · NO UPLOAD</p>
+      </div>
+
+      <aside class="requirements">
+        <p class="eyebrow">02 / REQUIRED INPUT</p>
+        <h2>Original USA Rev 1 ROM</h2>
+        <p>Supply an unmodified <strong>Super Mario Bros. 3 (USA) (Rev 1)</strong> NES ROM (No-Intro PRG1, 393,232 bytes, Mapper 4 MMC3). Both NES 2.0 and iNES 1.0 headers with matching PRG+CHR are accepted automatically in the browser patcher.</p>
+        <label>REQUIRED ORIGINAL SHA-256 (NES 2.0 — EXACT PATCH BASE)</label>
+        <code class="hash">1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9</code>
+        <label>ACCEPTED iNES 1.0 HEADER VARIANT SHA-256</label>
+        <code class="hash">4377a7f5e6eb50bdd2ac6f249bf1a7085500aca8eb41f38545c3a2731c51a579</code>
+        <label>HEADERLESS PRG+CHR SHA-256 (393,216 BYTES)</label>
+        <code class="hash">959fdd32c71735d6fb2bd16a646d39f4ee65623273dd035e6a968e991bd13ef8</code>
+        <label>VERIFIED OUTPUT ROM SHA-256 (786,448 BYTES)</label>
+        <code class="hash">155359ada9b8d7547fb358eaafa39a2dbf521302cefd067a4fb2877042709446</code>
+        <div class="patch-links">
+          <a class="secondary" href="./Super_Mario_Bros_3_4P.xdelta" download>Download XDelta3 (27 KB) ↗</a>
+          <a class="secondary" href="./Super_Mario_Bros_3_4P.ips" download>Download IPS (591 KB) ↗</a>
+        </div>
+      </aside>
+    </section>
+
+    <section id="gallery">
+      <p class="eyebrow">03 / IN GAME</p>
+      <h2>Meet the party across all 8 worlds</h2>
+      <div class="gallery">
+        <figure><img src="./media/gameplay/title-four-players.png" alt="1 to 4 Player Title Screen"><figcaption>Title Screen · 1–4 Players</figcaption></figure>
+        <figure><img src="./media/gameplay/character-select.png" alt="4-Player Character Selection"><figcaption>Character Select · Mario, Luigi, Toad, Peach</figcaption></figure>
+        <figure><img src="./media/gameplay/world-1-1-small.png" alt="World 1-1 4-Player Small"><figcaption>World 1–1 · 4P Co-op &amp; 4P HUD</figcaption></figure>
+      </div>
+      <div class="gallery">
+        <figure><img src="./media/gameplay/raccoon-flying-right.png" alt="All four characters flying in Raccoon Suit"><figcaption>Raccoon Flight · All 4 Characters</figcaption></figure>
+        <figure><img src="./media/gameplay/four-suits-statue.png" alt="Jizo Statue, Tanooki, Frog, and Hammer suits simultaneously"><figcaption>Statue · Tanooki · Frog · Hammer</figcaption></figure>
+        <figure><img src="./media/gameplay/underwater-frog-suits.png" alt="World 3-5 Underwater with Frog Suits"><figcaption>World 3–5 · Underwater Frog Suits</figcaption></figure>
+      </div>
+      <div class="gallery">
+        <figure><img src="./media/gameplay/castle-w5-tower.png" alt="World 5 Sky Tower Castle"><figcaption>World 5 · Sky Tower Castle</figcaption></figure>
+        <figure><img src="./media/gameplay/pipe-world-w7-1.png" alt="World 7-1 Pipe World"><figcaption>World 7–1 · Pipe World</figcaption></figure>
+        <figure><img src="./media/gameplay/bowser-castle-4p.png" alt="World 8 Bowser's Castle 4 Players"><figcaption>World 8 · Bowser's Castle</figcaption></figure>
+      </div>
+      <p class="note">All screenshots captured live in FCEUX on stock NTSC NES hardware timing with zero overclock and original 8-sprites/scanline limit.</p>
+    </section>
+
+    <section class="hardware">
+      <div>
+        <p class="eyebrow">04 / REAL HARDWARE</p>
+        <h2>Made for the NES</h2>
+        <p>Stock NTSC 2A03 clock · Original Mapper 4 MMC3 (NES-TSROM, 512 KB PRG + 256 KB CHR + 8 KB WRAM) · Original 64-sprite / 8-per-scanline PPU limits · Zero Lua or emulator hacks. Four Score optional for 1–2 players and required for 3–4.</p>
+      </div>
+      <a class="secondary" href="https://github.com/pomercier/mario3-4p-nes">Explore the source ↗</a>
+    </section>
+
+    <footer>
+      <span>Unofficial fan project · No copyrighted game ROM included</span>
+      <a href="https://github.com/pomercier/mario3-4p-nes/blob/main/SHA256SUMS.txt">Checksums</a>
+      <a href="https://github.com/pomercier/mario3-4p-nes/blob/main/LEGAL.md">Legal &amp; Credits</a>
+    </footer>
+  </main>
+</body>
+</html>

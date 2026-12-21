@@ -1,0 +1,20 @@
+# NEVER commit any NES ROMs!
+*.nes
+*.NES
+roms/
+
+# Build outputs, staging, and local reference clones
+build/
+reference/
+artifacts/
+*.raw
+*.wav
+*.mp4
+*.log
+*.tmp
+
+# Python / OS artifacts
+__pycache__/
+*.pyc
+.DS_Store
+tools/bin/
