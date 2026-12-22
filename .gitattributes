@@ -1,0 +1,9 @@
+# Classify all 6502 assembly files as Assembly (prevents GitHub Linguist from misdetecting IBM HLASM)
+*.asm linguist-language=Assembly
+
+# Exclude vendored disassembly base and nesasm compiler from repository language stats
+src/smb3_base/** linguist-vendored
+tools/vendor/** linguist-vendored
+
+# Exclude GitHub Pages patcher & documentation assets from repository language stats
+docs/** linguist-documentation

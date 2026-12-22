@@ -18,3 +18,9 @@ __pycache__/
 *.pyc
 .DS_Store
 tools/bin/
+
+# Local automated test harnesses & internal session logs (not published to GitHub)
+tests/
+tools/profiling/
+TEST_RESULTS.json
+PROGRESS.md
