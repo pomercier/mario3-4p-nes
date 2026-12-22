@@ -105,19 +105,12 @@ async function convert(files) {
     }
     const raw = new Uint8Array(await file.arrayBuffer());
     const hash = await sha256(raw);
-    const bodyHash = await sha256(raw.subarray(16));
 
-    let baseRom = raw;
-    if (hash === manifest.original.sha256_nes2) {
-      // Exact NES 2.0 Rev 1 match
-    } else if (hash === manifest.original.sha256_ines1 || bodyHash === manifest.original.sha256_headerless) {
-      // Exact Rev 1 PRG+CHR with iNES 1.0 header — normalize 16-byte header to NES 2.0 base
-      baseRom = new Uint8Array(raw);
-      baseRom.set(hexToBytes(manifest.original.nes2_header_hex), 0);
-    } else {
-      showStatus("Incompatible ROM. Provide an unmodified Super Mario Bros. 3 (USA) (Rev 1) ROM matching the listed SHA-256.", "error");
+    if (hash !== manifest.original.sha256) {
+      showStatus("Incompatible ROM. Provide the unmodified Super Mario Bros. 3 (USA) (Rev 1).nes ROM matching the listed SHA-256.", "error");
       return;
     }
+    const baseRom = raw;
 
     showStatus("Loading verified IPS patch…");
     const patchRes = await fetchFile(`./${manifest.patch_ips.name}`, "The public patch file is unavailable.");

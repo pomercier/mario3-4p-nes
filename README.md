@@ -37,20 +37,15 @@ Choose **Mario, Luigi, Toad, or Princess Peach** freely on any controller. Physi
 
 ---
 
-## Required Original ROM (Strict Version & SHA-256)
+## Required Original ROM (Exact Version & SHA-256)
 
 **No copyrighted Nintendo ROM is distributed in this repository or its releases.**
 
 You must supply your own unmodified copy of:
 
-- **Title**: `Super Mario Bros. 3 (USA) (Rev 1).nes` (No-Intro **PRG1 / Rev 1** — **NOT** Rev 0 / PRG0, **NOT** Europe/Japan)
-- **Size**: `393,232` bytes (`16`-byte header + `262,144` bytes PRG-ROM + `131,072` bytes CHR-ROM, Mapper 4 MMC3)
-
-| Variant | Size (bytes) | Exact SHA-256 |
-| --- | ---: | --- |
-| **Original ROM — NES 2.0 header (exact `.xdelta` / `.ips` patch base)** | `393,232` | `1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9` |
-| **Original ROM — iNES 1.0 header variant (auto-accepted by browser patcher &amp; `build.py`)** | `393,232` | `4377a7f5e6eb50bdd2ac6f249bf1a7085500aca8eb41f38545c3a2731c51a579` |
-| **Headerless PRG-ROM + CHR-ROM payload (authoritative Rev 1 content)** | `393,216` | `959fdd32c71735d6fb2bd16a646d39f4ee65623273dd035e6a968e991bd13ef8` |
+- **Title**: `Super Mario Bros. 3 (USA) (Rev 1).nes`
+- **Size**: `393,232` bytes (`256 KB` PRG-ROM + `128 KB` CHR-ROM, Mapper 4 MMC3)
+- **SHA-256**: `1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9`
 
 ---
 
@@ -58,14 +53,14 @@ You must supply your own unmodified copy of:
 
 ### Option 1 — Online Browser Patcher (Recommended)
 1. Open the [**Online ROM Patcher**](https://pomercier.github.io/mario3-4p-nes/).
-2. Drop your `Super Mario Bros. 3 (USA) (Rev 1).nes` ROM (both NES 2.0 and iNES 1.0 Rev 1 headers are verified automatically).
+2. Drop your unmodified `Super Mario Bros. 3 (USA) (Rev 1).nes` ROM (`1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9`).
 3. Download the verified **`Super Mario Bros. 3 - 4 Players.nes`** — processed 100% locally in your browser (zero upload).
 
 ### Option 2 — Offline Patches (XDelta3 & IPS)
-Both cumulative patches are published in [`patches/`](patches/) and [`docs/`](docs/) and apply directly to the **exact NES 2.0 Rev 1 base ROM** (`1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9`):
+Both cumulative patches are published in [`patches/`](patches/) and [`docs/`](docs/) and apply directly to the unmodified `Super Mario Bros. 3 (USA) (Rev 1).nes` ROM (`1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9`):
 
 ```sh
-# Using xdelta3 (27 KB compact patch):
+# Using xdelta3 (28 KB compact patch):
 xdelta3 -d -s "Super Mario Bros. 3 (USA) (Rev 1).nes" \
   "patches/Super Mario Bros. 3 - 4 Players.xdelta" \
   "Super Mario Bros. 3 - 4 Players.nes"
@@ -75,7 +70,7 @@ xdelta3 -d -s "Super Mario Bros. 3 (USA) (Rev 1).nes" \
 
 | Artifact | Size (bytes) | Verified SHA-256 |
 | --- | ---: | --- |
-| `Super Mario Bros. 3 (USA) (Rev 1).nes` (NES 2.0 base) | `393,232` | `1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9` |
+| `Super Mario Bros. 3 (USA) (Rev 1).nes` (original unmodified ROM) | `393,232` | `1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9` |
 | `patches/Super Mario Bros. 3 - 4 Players.xdelta` | `28,043` | `93b1077a66d50fff950056968466c36fe0dda1134117dac0acfcf0701ca694f8` |
 | `patches/Super Mario Bros. 3 - 4 Players.ips` | `591,052` | `ec028b9b362e8b3df9ceaa58a7a24effe49ef65abf5d544e39bfcebe39663aea` |
 | `Super Mario Bros. 3 - 4 Players.nes` (output ROM) | `786,448` | `bcc940de988c1e6402c61c697a89820937a51c80884e5aeef3b2c32429ed4ec4` |
