@@ -352,6 +352,11 @@ MP_Fast4Tiles_Sloped:
     AND #$F0
     ORA MP_FT_ShiftR4,X
     STA <Temp_Var12
+    ; Match original Player_GetTileAndSlope exit state: X=slot index, Y=Player_YVel
+    LDA <Player_YVel
+    STA <Temp_Var10
+    LDX <MP_Temp0
+    STX <Temp_Var11
     LDY <MP_Temp1
     JSR MP_Call_SpecialTile_From35
     LDX <MP_Temp0
@@ -456,6 +461,11 @@ MP_Fast4Tiles_Sloped:
 
 .s_special:
     STY <Level_Tile
+    ; Match original Player_GetTileAndSlope exit state: X=slot index, Y=Player_YVel
+    LDA <Player_YVel
+    STA <Temp_Var10
+    LDX <MP_Temp0
+    STX <Temp_Var11
     LDY <MP_Temp1
     JSR MP_Call_SpecialTile_From35
     LDX <MP_Temp0
