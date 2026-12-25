@@ -72,6 +72,8 @@ MP_IsSpecialTile_LUT:
 ; ----------------------------------------------------------------------------
 MP_Fast4Tiles_Sloped:
     PHP
+    ; 200% safe fallback to original when any non-standard tile context is active.
+    ; (Keeps 1P/4P behavior identical to vanilla SMB3 for these cases.)
     LDA Level_7Vertical
     ORA Player_PartDetEn
     ORA Level_PSwitchCnt

@@ -117,18 +117,33 @@ MP_Title_HandleInput:
     AND #$01
     STA Total_Players
 
+    ; Decrement "Need Four Score" warning timer (explicit feedback state)
+    LDA MP_MenuNeedFSWarn
+    BEQ .warn_dec_done
+    DEC MP_MenuNeedFSWarn
+.warn_dec_done:
+
     ; Single authentic SMB3 cursor aligned with 1/2/3/4 PLAYER GAME rows (Y=151, 159, 167, 175)
     LDY MP_TitlePlayers
     LDA MP_TitleCursorY,Y
     STA Sprite_RAM+$F0      ; Authentic SMB3 cursor Y
     LDA #$DF
     STA Sprite_RAM+$F1      ; Cursor arrow sprite
-    ; Tint cursor warning palette if 3P/4P selected without Four Score
+    ; Tint/blink cursor warning palette if 3P/4P selected without Four Score
     LDA #$00
     CPY #$02
     BCC .cur_attr_ok
     LDX MP_FourScoreDetected
     BNE .cur_attr_ok
+    LDA #$03                ; red/warn palette
+    ; Blink cursor while warning is active to make "Four Score required" explicit
+    LDX MP_MenuNeedFSWarn
+    BEQ .cur_attr_ok
+    TXA
+    AND #$04
+    BNE .cur_attr_ok
+    LDA #$F8
+    STA Sprite_RAM+$F0      ; hide cursor briefly (blink)
     LDA #$03
 .cur_attr_ok:
     STA Sprite_RAM+$F2
