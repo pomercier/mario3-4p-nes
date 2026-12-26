@@ -531,6 +531,78 @@ Read_Joypad_Loop:
     )
     _patch_once(
         p30,
+        """\t; Map_UnusedGOFlag = $F8?
+\tLDA #$f8
+\tSTA <Map_UnusedGOFlag""",
+        "\t; (4 dead Map_UnusedGOFlag bytes reclaimed)",
+        "PRG030 reclaim 4 dead bytes (Map_UnusedGOFlag)",
+    )
+    _patch_once(
+        p30,
+        """\tSTA Map_Unused72C \t; Map_Unused72C = 0""",
+        "\t; (3 dead Map_Unused72C bytes reclaimed)",
+        "PRG030 reclaim 3 dead bytes (Map_Unused72C)",
+    )
+    _patch_once(
+        p30,
+        """\t; Map_Unused749 = 1 (just set here, never read back)
+\tLDA #$01
+\tSTA Map_Unused749,X""",
+        "\t; (5 dead Map_Unused749 bytes reclaimed)",
+        "PRG030 reclaim 5 dead bytes (Map_Unused749)",
+    )
+    _patch_once(
+        p30,
+        """\t; Init for lost bonus game??
+\tLDA #$04
+\tSTA BonusText_CharPause
+\tSTA Bonus_DieCnt""",
+        "\t; (8 dead BonusText_CharPause/Bonus_DieCnt bytes reclaimed)",
+        "PRG030 reclaim 8 dead bytes (BonusText_CharPause/Bonus_DieCnt)",
+    )
+    _patch_once(
+        p30,
+        """\tLDA Map_Previous_UnusedPVal2,X
+\tSTA <Map_UnusedPlayerVal2,X
+
+\t; Map_UnusedPlayerVal = $20 each Player (not used for anything)
+\tLDA #$20
+\tSTA <Map_UnusedPlayerVal,X""",
+        "\t; (9 dead Map_UnusedPlayerVal/2 bytes reclaimed)",
+        "PRG030 reclaim 9 dead bytes (Map_UnusedPlayerVal/2)",
+    )
+    _patch_once(
+        p30,
+        """\t; Not sure what this assignment means here?
+\tLDA #$00
+\tSTA Bonus_UnusedFlag""",
+        "\t; (5 dead Bonus_UnusedFlag bytes reclaimed)",
+        "PRG030 reclaim 5 dead bytes (Bonus_UnusedFlag)",
+    )
+    _patch_once(
+        p30,
+        """\tLDA <Map_UnusedPlayerVal2,X
+\tSTA Map_Previous_UnusedPVal2,X\t
+
+\tLDA #$00
+\tSTA Map_Player_SkidBack,X""",
+        """\tLDA #$00
+\tSTA Map_Player_SkidBack,X""",
+        "PRG030 reclaim 5 dead bytes (Map_UnusedPlayerVal2 backup 1)",
+    )
+    _patch_once(
+        p30,
+        """\tLDA <Map_UnusedPlayerVal2,X\t
+\tSTA Map_Previous_UnusedPVal2,X\t
+
+\tLDA #$00
+\tSTA <Map_EnterLevelFX""",
+        """\tLDA #$00
+\tSTA <Map_EnterLevelFX""",
+        "PRG030 reclaim 5 dead bytes (Map_UnusedPlayerVal2 backup 2)",
+    )
+    _patch_once(
+        p30,
         """PRG030_8F42:
 
 \t; Load page 29 @ C000
@@ -1425,12 +1497,86 @@ PRG030_9695:
         "\t; (Dead debug routine reclaimed for 4P collision hooks)",
         "PRG000 reclaim dead debug routine",
     )
-    # Shift enemy SprRamOffsets safely into $50..$D4 so 4 players' OAM ($00..$4F) NEVER collides or wraps!
+    # 6 completely disjoint 24-byte ($18), 8-byte-aligned enemy OAM slots in $50..$DF!
+    #   - Every entry has (addr & 7) == 0 -> EOR #$04 in Troopa_Draw & GiantEnemy_Draw works 100%!
+    #   - Full 24-byte (6-sprite) stride -> ZERO overlap between Koopas, Paratroopas, Goombas, Giants!
+    #   - Strictly outside 4P OAM ($00..$4F) and 4P odd-frame demoted slot ($E0..$EF) and BounceBlock ($F0/$F8)!
     _patch_once(
         p00,
         "\t.byte $40, $E8, $58, $D0, $70, $B8, $88, $A0, $40, $E8, $58, $D0, $70, $B8, $88",
-        "\t.byte $50, $D4, $60, $C4, $70, $B4, $84, $9C, $50, $D4, $60, $C4, $70, $B4, $84",
-        "PRG000 shift enemy OAM offsets to $50..$D4 (isolates 4P OAM $00..$4F with zero wraparound)",
+        "\t.byte $50, $C8, $68, $B0, $80, $98, $50, $C8, $68, $B0, $80, $98, $50, $C8, $68",
+        "PRG000 6 disjoint 8-byte-aligned 24-byte enemy OAM slots ($50..$DF)",
+    )
+    # Match Counter_7to0 cycle to the 6 disjoint 24-byte slots (0..5) so slots 0..5 NEVER collide!
+    _patch_once(
+        p00,
+        """\tDEC Counter_7to0 ; Counter_7to0--
+\tBPL PRG000_C973\t ; If Counter_7to0 >= 0, jump to PRG000_C973
+
+\tLDA #$07
+\tSTA Counter_7to0 ; Otherwise, reset Counter_7to0 to 7""",
+        """\tDEC Counter_7to0 ; Counter_7to0--
+\tBPL PRG000_C973\t ; If Counter_7to0 >= 0, jump to PRG000_C973
+
+\tLDA #$05
+\tSTA Counter_7to0 ; 6-slot cycle matching 6 disjoint 24-byte OAM slots ($50..$DF)!""",
+        "PRG000 match Counter_7to0 cycle to 6 disjoint 24-byte enemy OAM slots",
+    )
+    # Reclaim unreachable dead SMB3-J suit-loss block in PRG000 (48 dead bytes after JMP PRG000_DA15!)
+    _patch_once(
+        p00,
+        """\t; SB: Dead data: Specified frame of "suit lost" object
+\t; to display when the cooresponding suit was lost (not
+\t; used for any of the "regular" power ups)
+SMB3J_SuitLossFrame:\t.byte $00, $00, $00, $00, $01, $02, $03""",
+        "\t; (7 dead SMB3J_SuitLossFrame bytes reclaimed)",
+        "PRG000 reclaim 7 dead SMB3J_SuitLossFrame bytes",
+    )
+    _patch_once(
+        p00,
+        """\tJMP PRG000_DA15\t ; Jump to PRG000_DA15 (skips lost/dead Japanese version code)
+
+\t;;;;;;;;;;;;;; Begin SMB3-J Only Code ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+\t; SB: Lost/Dead Code -- This was the Japanese version suit loss code
+\t; For detail why it was removed, see PRG007 LostShoe_Pattern
+; $D9EC
+\tLDA Player_Kuribo
+\tBNE PRG000_D9F7\t ; If Player is in Kuribo's Shoe, jump to PRG000_D9F7
+
+\t; Player is NOT in Kuribo's Shoe...
+
+\tLDA <Player_Suit
+\tCMP #PLAYERSUIT_SUPERSUITBEGIN
+\tBLS PRG000_DA4E\t ; If Player is not in one of the Super Suits, jump to PRG000_DA4E
+
+PRG000_D9F7:
+
+\t; Player was in a Kuribo's Shoe or one of the Super Suits
+
+\t; Play "shoe lost" sound
+\tLDA Sound_QLevel1
+\tORA #SND_LEVELSHOE
+\tSTA Sound_QLevel1
+
+\tLDY <Player_Suit\t; Y = Player's power up
+\tLDA SMB3J_SuitLossFrame,Y\t ; Get correct "loss" frame
+\tSTA <Temp_Var1\t\t ; -> Temp_Var1
+\tJSR Player_LoseKuribo\t ; Suit pops off
+
+\t; Switch back to just Big
+\tLDA #$01
+\tSTA Player_QueueSuit
+
+\t; You no longer have the Kuribo's Shoe
+\tLDA #$00
+\tSTA Player_Kuribo
+
+\tBEQ PRG000_DA6D\t ; Jump (technically always) to PRG000_DA6D
+
+\t;;;;;;;;;;;;;; End SMB3-J Only Code ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;""",
+        "\t; (41 unreachable dead SMB3-J bytes reclaimed; falls directly into PRG000_DA15!)",
+        "PRG000 reclaim 41 unreachable dead SMB3-J bytes",
     )
     # Keep Object_GetRandNearUnusedSpr fallback ($20/$24) out of 4P OAM ($00..$4F) -> $F0/$F4!
     _patch_once(
@@ -1494,6 +1640,111 @@ PRG000_DD65:
     _patch_once(
         p00,
         """; FIXME: Anybody want to claim this?
+; Appears to apply offsets to Player X/Y (Temp_Var11/Temp_Var10) and get a tile there
+; $DD66 
+
+\t; Temp_Var13 = Player_YHi
+\tLDA <Player_YHi
+\tSTA <Temp_Var13
+
+\t; Temp_Var14 = Temp_Var10 (? input var?) + Player_Y
+\tLDA <Temp_Var10
+\tADD <Player_Y
+\tSTA <Temp_Var14
+
+\tBCC PRG000_DD75\t ; If no carry, jump to PRG000_DD75
+
+\tINC <Temp_Var13\t\t ; Apply carry
+
+PRG000_DD75:
+\tLDA <Temp_Var13
+\tBNE PRG000_DD84\t ; If Temp_Var13 <> 0 (Player is on lower screen), jump to PRG000_DD84
+
+\t; Temp_Var14 -= 16
+\tLDA <Temp_Var14
+\tSUB #16
+\tSTA <Temp_Var14
+\tBCS PRG000_DD84\t ; If carry set, jump to PRG000_DD84
+
+\tDEC <Temp_Var13\t\t ; Apply carry
+
+PRG000_DD84:
+
+\t; Temp_Var15 = Player_XHi
+\tLDA <Player_XHi
+\tSTA <Temp_Var15
+
+\tLDA <Temp_Var11
+\tBPL PRG000_DD8E\t ; If Temp_Var11 (? input var?) >= 0, jump to PRG000_DD8E
+
+\tDEC <Temp_Var15\t\t ; Otherwise, Temp_Var15--
+
+PRG000_DD8E:
+
+\t; Temp_Var16 = Player_X + Temp_Var11 (? input var)
+\tLDA <Player_X
+\tADD <Temp_Var11
+\tSTA <Temp_Var16
+\tBCC PRG000_DD99\t ; If no carry, jump to PRG000_DD99
+
+\tINC <Temp_Var15\t\t ; Apply carry
+
+PRG000_DD99:
+\t; Backup X/Y
+\tSTY <Temp_Var10
+\tSTX <Temp_Var11
+
+\tJSR Player_GetTileAndSlope_Normal
+
+\t; Restore X/Y
+\tLDY <Temp_Var10
+\tLDX <Temp_Var11
+\tRTS\t\t ; Return""",
+        "\t; (65 dead bytes at $DD66 reclaimed for 4P tail attack & held shell fixes)",
+        "PRG000 reclaim 65 dead unlabeled bytes at $DD66",
+    )
+    # Fix held Koopa shell invisibility in 2P-4P: vanilla checked Sprite_RAM+$28 == $F8
+    # (which is Mario's OAM slot in 1P, but ALWAYS $F8 in 2P/3P/4P Small & 2P Tall!),
+    # hiding held shells completely! In 2P-4P always draw held shell cleanly.
+    _patch_once(
+        p00,
+        """\tLDA Sprite_RAM+$28
+\tCMP #$f8
+\tBEQ PRG000_CFA8\t ; ?? If Sprite_RAM+$28 (10th sprite) Y coordinate = $F8 (unused), jump to PRG000_CFA8 ??
+
+PRG000_CFA5:
+\tJSR Object_DrawShelled\t ; Draw shelled object
+
+PRG000_CFA8:
+\tRTS\t\t ; Return
+
+
+\t; Unused space... deleted code?
+\tNOP
+\tNOP
+\tNOP
+\tNOP
+\tNOP
+\tNOP
+\tNOP
+\tNOP""",
+        """\tLDA MP_NumPlayers
+\tCMP #$02
+\tBCS PRG000_CFA5\t ; In 2P-4P always draw held shell (Sprite_RAM+$28 is 1P-only!)
+\tLDA Sprite_RAM+$28
+\tCMP #$f8
+\tBEQ PRG000_CFA8
+
+PRG000_CFA5:
+\tJSR Object_DrawShelled\t ; Draw shelled object
+
+PRG000_CFA8:
+\tRTS\t\t ; Return""",
+        "PRG000 fix invisible held Koopa shell in 2P-4P (Sprite_RAM+$28 check) & reclaim 8 dead NOPs",
+    )
+    _patch_once(
+        p00,
+        """; FIXME: Anybody want to claim this?
 ; $C893
 \t.byte $FC, $04, $01, $02""",
         "\t; (4 dead bytes at $C893 reclaimed)",
@@ -1507,7 +1758,7 @@ PRG000_DD65:
         "\t; (4 dead bytes at $D92B reclaimed)",
         "PRG000 reclaim 4 dead bytes at $D92B",
     )
-    # Keep held object OAM ($10) and BounceBlock_SprOff ($08, $10) strictly outside 4P OAM ($00..$4F)!
+    # Keep held-in-pipe object OAM ($10 -> $F0) and BounceBlock_SprOff ($08/$10 -> $F0/$F8) outside $00..$4F and $50..$EF!
     _patch_once(
         p00,
         """PRG000_CF1A:
@@ -1517,18 +1768,18 @@ PRG000_DD65:
 \tSTA Object_SprRAM,X""",
         """PRG000_CF1A:
 
-\t; Set held object to occupy Sprite_RAM offset $D8 (outside 4P OAM $00..$4F!)
-\tLDA #$D8
+\t; Set held-in-pipe object to occupy Sprite_RAM offset $F0 (8-byte aligned, outside $00..$EF!)
+\tLDA #$F0
 \tSTA Object_SprRAM,X""",
-        "PRG000 move held object Sprite_RAM offset from $10 to $D8",
+        "PRG000 move held-in-pipe object Sprite_RAM offset from $10 to $F0",
     )
     _patch_once(
         prg / "prg001.asm",
         """BounceBlock_SprOff:
 \t.byte $08, $10""",
         """BounceBlock_SprOff:
-\t.byte $E0, $E8\t; Relocated outside 4P OAM ($00..$4F)!""",
-        "PRG001 relocate BounceBlock_SprOff from $08/$10 to $E0/$E8",
+\t.byte $F0, $F8\t; Relocated outside 4P OAM ($00..$4F), enemy OAM ($50..$DF) & 4P odd slot ($E0..$EF)!""",
+        "PRG001 relocate BounceBlock_SprOff from $08/$10 to $F0/$F8",
     )
     # Fix vanilla SMB3 bug in PRG004_B719 (Giant Goomba): when clipped at PRG004_B629, Y was 0 or 1 instead of Object_SprRAM,X,
     # clobbering Sprite_RAM+$11/$12/$15/$16 right inside 4P player OAM!
@@ -1548,6 +1799,16 @@ PRG000_DD65:
     )
     _patch_once(
         p00,
+        """PRG000_C975:
+\tSTX <SlotIndexBackup\t ; Backup current object index -> SlotIndexBackup""",
+        """PRG000_C975:
+\tLDA Objects_State,X
+\tBEQ PRG000_ObjEmptyFast\t ; Skip ~130 cyc of dead timers/SprRAM/StateAction/TailHit on empty slots!
+\tSTX <SlotIndexBackup\t ; Backup current object index -> SlotIndexBackup""",
+        "PRG000 fast-skip empty object slots at top of PRG000_C975 (saves ~300 cyc/frame!)",
+    )
+    _patch_once(
+        p00,
         """PRG000_C9B6:
 \tTXA\t\t ; Object index -> 'A'
 \tADD Counter_7to0 ; Add current value of Counter_7to0
@@ -1568,8 +1829,6 @@ PRG000_DD65:
 
 PRG000_C9D2:""",
         """PRG000_C9B6:
-\tLDA Objects_State,X
-\tBEQ .obj_empty_fast\t ; Skip ~85 cyc of dead SprRAM/StateAction/TailHit JSRs on empty slots!
 \tTXA\t\t ; Object index -> 'A'
 \tADD Counter_7to0 ; Add current value of Counter_7to0
 \tTAY\t\t ; -> 'Y' (anywhere from 0 to 14)
@@ -1578,18 +1837,30 @@ PRG000_C9D2:""",
 \tSTA Object_SprRAM,X\t ; Store this object's Sprite_RAM offset
 
 \tJSR Object_DoStateAction \t; Do whatever's required by this object by its current state
+\tLDA MP_ObjHitDirty
+\tBEQ .no_obj_flush
+\tJSR MP_Call_FlushObjHit\t; Commit post-Object_HitTest player/held state (Player_HitEnemy, platforms, shells!)
+.no_obj_flush:
+\tLDA MP_TailAnyActive
+\tORA Player_TailAttack
+\tBNE .do_thb
+\tLDA LRBounce_Y
+\tCMP #$ff
+\tBEQ .skip_thb
+.do_thb:
 \tJSR Object_HitByTailOrBouncer\t; Test and respond if object was hit by Player tail attack or left/right bouncer
+.skip_thb:
 
 \tLDA Objects_State,X
 \tBNE PRG000_C9D2\t ; If object's state is not 0 (dead/empty), jump to PRG000_C9D2
 
-.obj_empty_fast:
+PRG000_ObjEmptyFast:
 \t; Remove object's associated spawn index
 \tLDA #$ff
 \tSTA Objects_SpawnIdx,X
 
 PRG000_C9D2:""",
-        "PRG000 fast-skip empty object slots AFTER populating Object_SprRAM ($50..$D4)",
+        "PRG000 post-Object_DoStateAction commit & fast TailOrBouncer guard",
     )
     # Hook Object_HitTest / Object_HitTestRespond -> zero-swap 8-bit X/Y pre-filter at end of PRG000
     _patch_once(
@@ -1603,6 +1874,17 @@ PRG000_D83D_Vanilla:
 PRG000_D83D_Solo:""",
         "PRG000 hook Object_HitTest / Object_HitTestRespond -> MP_FastObjHitPreFilter",
     )
+    # Hook Object_RespondToTailAttack so ALL 4 Raccoon/Tanooki players can tail-whip enemies!
+    _patch_once(
+        p00,
+        """Object_RespondToTailAttack:
+\tLDA Player_TailAttack""",
+        """Object_RespondToTailAttack:
+\tJMP MP_Hook_TailAttack4P
+Object_RespondToTailAttack_Solo:
+\tLDA Player_TailAttack""",
+        "PRG000 hook Object_RespondToTailAttack -> MP_Hook_TailAttack4P",
+    )
     p00.write_text(
         p00.read_text(encoding="utf-8")
         + """
@@ -1613,6 +1895,11 @@ MP_FastObjHitPreFilter:
 \tBCS .mp_x_go
 \tJMP PRG000_D83D_Solo
 .mp_x_go:
+\tLDY Level_ObjectID,X
+\tLDA Object_AttrFlags,Y
+\tAND #$0F
+\tCMP #$03
+\tBCS .fast_x_hit
 \tLDA <Objects_X,X
 \tSEC
 \tSBC #23
@@ -1640,6 +1927,48 @@ MP_FastObjHitPreFilter:
 \tRTS
 .fast_x_hit:
 \tJMP MP_Hook_ObjHitTest
+
+MP_Hook_TailAttack4P:
+\tLDA MP_NumPlayers
+\tCMP #$02
+\tBCS .t4_mp
+\tJMP Object_RespondToTailAttack_Solo
+.t4_mp:
+\tLDY MP_NumPlayers
+\tDEY
+.t4_lp:
+\tLDA MP_P_TailAttack,Y
+\tCMP #$0C
+\tBEQ .t4_hit
+\tCMP #$09
+\tBNE .t4_nx
+.t4_hit:
+\tLDA MP_P_Active,Y
+\tCMP #MP_ACTIVE_ALIVE
+\tBNE .t4_nx
+\tSTY <MP_Temp2
+\tSTY MP_LastScoreSlot
+\tSTY <MP_CurrentSlot
+\tLDA MP_P_FlipBits,Y
+\tSTA <Player_FlipBits
+\tLDA MP_P_SpriteX,Y
+\tSTA <Player_SpriteX
+\tLDA MP_P_SpriteY,Y
+\tSTA <Player_SpriteY
+\tLDA MP_P_X,Y
+\tSTA <Player_X
+\tLDA MP_P_XHi,Y
+\tSTA <Player_XHi
+\tJSR PRG000_DB26
+\tLDX <SlotIndexBackup
+\tLDY <MP_Temp2
+\tLDA #$FF
+\tSTA <MP_CurrentSlot
+.t4_nx:
+\tDEY
+\tBPL .t4_lp
+.t4_rts:
+\tRTS
 """,
         encoding="utf-8",
     )

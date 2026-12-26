@@ -103,15 +103,3 @@ MP_MapC000_Core:
 MP_MapC000_A:
     STA PAGE_C000
     JMP PRGROM_Change_C000
-
-MP_Call_FastDoSpecial:
-    LDA #MP_BANK_FASTTILE
-    JSR MP_MapC000_A
-    JSR MP_CheckDoSpecialNeeded
-    PHP
-    JSR MP_MapC000_0
-    PLP
-    BCC .fds_done
-    JMP Player_DoSpecialTiles
-.fds_done:
-    RTS

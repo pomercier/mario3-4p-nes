@@ -7,6 +7,7 @@ MP_Hook_ObjHitTest:
     LDA <Temp_Var16
     STA MP_OrigPlayerSaved
     STX <SlotIndexBackup
+    JSR MP_Call_FlushObjHit
 
     LDA #MP_BANK_OBJECTS
     JSR MP_MapC000_A
@@ -26,11 +27,17 @@ MP_Hook_ObjHitTest:
     LDY ObjGroupRel_Idx
     LDA MP_OrigPlayerSaved
     JSR PRG000_D83D_Vanilla
-    BCC .mp_miss            ; Miss -> player untouched! Skip expensive Commit (~350 cyc saved!)
+    BCC .mp_miss
 
-    ; Hit occurred -> commit updated player state & held ownership cleanly!
+    ; Hit occurred!
+    ; Temp_Var16 == 0 (Object_HitTestRespond): Object_DoCollision ran -> commit now!
+    ; Temp_Var16 == 1 (Object_HitTest: Player_HitEnemy / Platforms / Shells): defer to MP_Call_FlushObjHit!
+    LDA MP_OrigPlayerSaved
+    STA MP_ObjHitDirty
+    BNE .hit_ret
     JSR MP_MapC000_Core
     JSR MP_CommitAfterHit
+.hit_ret:
     SEC
     BCS .mp_ret_c
 

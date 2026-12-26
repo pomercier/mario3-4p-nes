@@ -242,10 +242,10 @@ MP_SelectSuitPalette_SlotX:
 ; - Cleanly hides vertically/horizontally offscreen players (zero wraparound!)
 ; ----------------------------------------------------------------------------
 MP_ProjSprBase:
-    .byte $50, $D4, $60, $C4, $70, $B4, $84, $9C, $50
+    .byte $50, $C8, $68, $B0, $80, $98, $50, $C8, $68
 
 MP_RenderAllPlayers:
-    ; Keep Object_SprRAM+6/+7 ALWAYS in $50..$D4 so PRG007 PlayerProj & SObj NEVER clobber 4P OAM $00..$4F!
+    ; Keep Object_SprRAM+6/+7 ALWAYS in $50..$DF (8-byte aligned!) so PRG007 NEVER clobbers 4P OAM $00..$4F!
     LDA Counter_7to0
     AND #$07
     TAY
@@ -254,8 +254,12 @@ MP_RenderAllPlayers:
     LDA MP_ProjSprBase+1,Y
     STA Object_SprRAM+7
 
-    ; Advance 4-way OAM priority rotation (0, 1, 2, 3)
+    ; Fair 8-frame OAM priority rotation: visits all 4 permutations on even frames AND demotes
+    ; slots 0, 3, 2, 1 equally on odd frames in 4P mode so ground enemies are NEVER invisible!
     LDA MP_FrameTick
+    LSR A
+    CLC
+    ADC MP_FrameTick
     AND #$03
     STA MP_RenderRotate
 
@@ -273,7 +277,8 @@ MP_RenderAllPlayers:
     STA <MP_Temp3           ; loop index 0..3 inside permutation row
 
     ; Pass 1: Draw ALL 4 active players' core bodies (Head L/R + Body L/R = 8 sprites/scanline <= 8 NES PPU limit!)
-    ; Guarantees ALL 4 characters' heads & bodies stay 100% ROCK-SOLID with ZERO flicker even in Raccoon/Tanooki!
+    ; On odd frames in 4P mode, place the 4th player in rotation at OAM $E0..$EF (after enemy OAM $50..$DF)
+    ; so Goombas, Koopas, shells & powerups on the ground scanline stay cleanly visible instead of 100% hidden!
     LDA #$04
     STA <MP_Temp2           ; 4 slots to visit
 .render_loop:
@@ -303,6 +308,26 @@ MP_RenderAllPlayers:
     LDA MP_P_OffScreen,X
     BNE .next_render
 
+    ; Check 4P odd-frame 4th-player demotion to $E0..$EF (behind enemies $50..$DF!)
+    LDA <MP_Temp2
+    CMP #$01
+    BNE .draw_normal_oam
+    LDA MP_NumPlayers
+    CMP #$04
+    BNE .draw_normal_oam
+    LDA MP_FrameTick
+    AND #$01
+    BEQ .draw_normal_oam
+    LDA <MP_OAMCursor
+    PHA
+    LDA #$E0
+    STA <MP_OAMCursor
+    JSR MP_DrawOnePlayer_SlotX
+    PLA
+    STA <MP_OAMCursor
+    JMP .next_render
+
+.draw_normal_oam:
     JSR MP_DrawOnePlayer_SlotX
 
 .next_render:
@@ -632,11 +657,13 @@ MP_DrawOnePlayer_SlotX:
     LDA MP_CharSilLUT,Y
     STA <Temp_Var3
 
-    ; Determine pose category (0=Stand, 1=Walk2, 2=Jump/Fall/Swim/Fly, 3=Die/Duck)
+    ; Determine pose category (0=Stand, 1=Walk2/Kick, 2=Jump/Fall/Swim/Fly, 3=Die/Duck)
     LDA MP_P_IsDying,X
     BNE .pose_duck
     LDA MP_P_IsDucking,X
     BNE .pose_duck
+    LDA MP_P_Kick,X
+    BNE .pose_walk2
     LDA MP_P_InAir,X
     BNE .pose_jump
     LDA MP_P_XVel,X
@@ -676,7 +703,7 @@ MP_DrawOnePlayer_SlotX:
     STA <Temp_Var5          ; Left odd tile ($01..$1D)
 
     LDY <MP_OAMCursor
-    CPY #$50                ; safety cap within player OAM budget ($00..$4F = 20 sprites)
+    CPY #$F0                ; allow both $00..$4F and 4P demoted slot $E0..$EF!
     BCS .draw_done_near
 
     LDA MP_P_SpriteY,X
@@ -739,7 +766,7 @@ MP_DrawOnePlayer_SlotX:
     ; --- DRAW TALL CHARACTER (4 sprites + optional 5th Flush Tail sprite!) ---
 .draw_tall:
     LDY <MP_OAMCursor
-    CPY #$40                ; need 16 bytes (4 sprites)
+    CPY #$F0                ; allow both $00..$3F and 4P demoted slot $E0..$EF!
     BCS .draw_done_near
 
     ; Dispatch tile selection by active CHR Mode (<MP_RenderFlags = 0, 1, 2, or 3)
@@ -1028,7 +1055,7 @@ MP_DrawOnePlayer_SlotX:
 ; --- Draw REAL 4-Tile SMB3 Tanooki Jizo Statue (Mode 2: $35/$37 + $39/$3B; Mode 0 fallback: mirrored $3B + $3F) ---
 .draw_statue:
     LDY <MP_OAMCursor
-    CPY #$40                ; need 16 bytes (4 sprites)
+    CPY #$F0                ; allow both $00..$3F and 4P demoted slot $E0..$EF!
     BCS .tall_done
 
     LDA MP_P_SpriteY,X

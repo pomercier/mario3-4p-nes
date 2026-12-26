@@ -194,5 +194,28 @@ MP_Call_SObjCollide4P:
     JSR MP_SObjPlayerCollide_4P
     JMP MP_MapC000_0
 
+MP_Call_FlushObjHit:
+    LDA MP_ObjHitDirty
+    BNE .do_flush
+    RTS
+.do_flush:
+    JSR MP_MapC000_Core
+    JSR MP_CommitAfterHit
+    JSR MP_MapC000_0
+    LDX <SlotIndexBackup
+    RTS
+
+MP_Call_FastDoSpecial:
+    LDA #MP_BANK_FASTTILE
+    JSR MP_MapC000_A
+    JSR MP_CheckDoSpecialNeeded
+    PHP
+    JSR MP_MapC000_0
+    PLP
+    BCC .fds_done
+    JMP Player_DoSpecialTiles
+.fds_done:
+    RTS
+
 
 

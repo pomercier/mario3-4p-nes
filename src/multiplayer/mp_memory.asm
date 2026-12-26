@@ -101,6 +101,8 @@ MP_PrevHadExt       = $79E7 ; 1 = active ZP/RAM window currently holds non-zero 
 MP_ScoreDigits      = $79E8 ; 20 bytes ($79E8-$79FB): 4 players x 5 BCD score digits [100k..10]
 MP_LastScoreSlot    = $79FC ; 0..3 player slot credited with direct Score_Earned / Coins_Earned
 MP_StatusBarForce   = $79FD ; 1 = refresh all 3 Status Bar rows on next StatusBar_UpdateValues
+MP_AnyDying         = $79FE ; 1 if any player is currently dying (moved off $041B Fade_State!)
+MP_TailAnyActive    = $79FF ; Non-zero if any active player has MP_P_TailAttack != 0 this frame!
 
 ; Persistent P3 & P4 Full 28-Slot Inventories ($7D40-$7D77) + Score Popup Owners ($7D78-$7D7C)
 MP_InventoryP3      = $7D40 ; 28 bytes ($7D40-$7D5B): Player 3 inventory items
@@ -194,7 +196,8 @@ MP_P_Active         = $04BB ; MP_ACTIVE_NONE..OUT
 MP_P_RespawnTimer   = $04BF ; Frames remaining before safe respawn
 MP_P_BounceCD       = $04C3 ; Player-on-player bounce cooldown (prevents multi-bounce/loops)
 MP_P_OffscreenF     = $04C7 ; Consecutive playable frames vertically offscreen
-MP_P_PredYHi        = $04CB ; Short-horizon predicted Y Hi (ends $04CE; $04CF spare!)
+MP_P_PredYHi        = $04CB ; Short-horizon predicted Y Hi (ends $04CE)
+MP_ObjHitDirty      = $04CF ; 1 when Object_HitTest returned hit & awaits post-Object_DoStateAction commit!
 
 ; --- Block D ($0429-$0460, 56 bytes, fast internal RAM!) ---
 MP_P_PredYLo        = $0429 ; 4 bytes: short-horizon predicted Y Lo
@@ -246,5 +249,4 @@ MP_CamTargetYHi     = $0416 ; Target vertical scroll YHi
 MP_CamTargetYLo     = $0417 ; Target vertical scroll YLo
 MP_VertOscCount     = $0418 ; Diagnostic counter of rapid vertical scroll reversals
 MP_SavedPipeExitDir = $0419 ; Preserved pipe exit dir for all players on junction
-MP_LevelFrame       = $041A ; Per-level active gameplay frame counter
-MP_AnyDying         = $041B ; 1 if any player is currently dying (O(1) 6-cycle freeze check!)
+MP_LevelFrame       = $041A ; Per-level active gameplay frame counter (ends $041A; $041B = Fade_State!)

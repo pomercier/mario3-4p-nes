@@ -39,22 +39,22 @@ MP_FindNearestCollidingSlot_Scan:
     ORA MP_P_InPipe,Y
     BNE .next_p
 
-    ; Fast 8-bit X reject first (~14 cycles rejects >95% of distant players!)
+    ; Fast 8-bit X reject first ([-32, +64] handles wide platforms, bosses & giant enemies!)
     LDA MP_P_X,Y
     SEC
     SBC <Objects_X,X
     CLC
-    ADC #23
-    CMP #47
+    ADC #32
+    CMP #97
     BCS .next_p
 
-    ; Fast 8-bit Y reject next (~14 cycles!)
+    ; Fast 8-bit Y reject next ([-40, +48] handles tall enemies, Thwomps & overhead hits!)
     LDA MP_P_Y,Y
     SEC
     SBC <Objects_Y,X
     CLC
-    ADC #33
-    CMP #67
+    ADC #40
+    CMP #89
     BCS .next_p
 
     ; Verify 16-bit XHi (handles screen boundary wrap cleanly)

@@ -372,6 +372,15 @@ MP_Level_InitPlayers:
 ; Preserves X.
 ; ----------------------------------------------------------------------------
 MP_BindPlayer:
+    LDA MP_P_SpriteX,X
+    STA <Player_SpriteX
+    LDA MP_P_SpriteY,X
+    STA <Player_SpriteY
+    LDA MP_P_OffScreen,X
+    STA Player_OffScreen
+    LDA MP_P_AboveTop,X
+    STA Player_AboveTop
+MP_BindPlayer_Phys:
     STX <MP_CurrentSlot
 
     ; Controller inputs for this player slot!
@@ -380,7 +389,7 @@ MP_BindPlayer:
     LDA MP_PadPress,X
     STA <Pad_Input
 
-    ; --- HOT CORE (always bound, ~205 cycles) ---
+    ; --- HOT CORE (always bound, ~175 cycles) ---
     LDA MP_P_XHi,X
     STA <Player_XHi
     LDA MP_P_X,X
@@ -397,14 +406,6 @@ MP_BindPlayer:
     STA <Player_XVel
     LDA MP_P_YVel,X
     STA <Player_YVel
-    LDA MP_P_SpriteX,X
-    STA <Player_SpriteX
-    LDA MP_P_SpriteY,X
-    STA <Player_SpriteY
-    LDA MP_P_OffScreen,X
-    STA Player_OffScreen
-    LDA MP_P_AboveTop,X
-    STA Player_AboveTop
     LDA MP_P_Suit,X
     STA <Player_Suit
     LDA MP_P_Frame,X
@@ -895,6 +896,13 @@ MP_CommitPlayer:
     LDA <Player_HaltGame
     STA MP_P_HaltGame,X
 
+    ; Fast-exit: if any primary Tier-2 flag is active (dying/hurt/grow/suitlost/pipe), keep ExtDirty=3 (~120 cyc saved!)
+    LDA <Player_IsDying
+    ORA Player_FlashInv
+    ORA Player_Grow
+    ORA Player_SuitLost
+    ORA Player_InPipe
+    BNE .keep_ext3
     ; Re-evaluate whether slot still needs ExtDirty next frame
     LDA Player_QueueSuit
     ORA Player_IsClimbing
@@ -914,22 +922,18 @@ MP_CommitPlayer:
     ORA Player_TailAttack
     ORA Player_FireCount
     ORA Player_Kick
-    ORA Player_InPipe
     ORA Player_WhiteBlkCnt
     ORA FloatLevel_PlayerWaterStat
     ORA Player_Flip
-    ORA Player_Grow
-    ORA Player_FlashInv
     ORA Player_StarInv
     ORA Player_StarOff
-    ORA Player_SuitLost
-    ORA <Player_IsDying
     ORA Player_EndLevel
     ORA Player_TwisterSpin
     ORA Event_Countdown
     ORA Level_PipeMove
     ORA <Player_HaltGame
     BEQ .ext_now_clean
+.keep_ext3:
     LDA #$03
     STA MP_P_ExtDirty,X
     STA MP_PrevHadExt
@@ -944,18 +948,44 @@ MP_CommitPlayer:
 ; Offloads object ownership bookkeeping from fixed Bank 63 with zero extra swaps.
 ; ----------------------------------------------------------------------------
 MP_CommitAfterHit:
+    LDA #$00
+    STA MP_ObjHitDirty
     LDX <SlotIndexBackup
     LDA Objects_State,X
     CMP #OBJSTATE_HELD
-    BNE .cah_commit
+    BNE .cah_chk_die
     LDA MP_ObjectOwner,X
-    BPL .cah_commit
+    BPL .cah_chk_die
     LDA MP_HitSlot
     STA MP_ObjectOwner,X
+    TAY
+    LDA #$01
+    STA MP_P_IsHoldingOld,Y
+.cah_chk_die:
+    ; If a player died while teammates are still alive, keep stage BGM playing!
+    LDA <Player_IsDying
+    BEQ .cah_commit
+    LDA MP_AliveCount
+    CMP #$02
+    BCC .cah_commit
+    LDA Sound_QMusic1
+    AND #($FF ^ MUS1_PLAYERDEATH)
+    STA Sound_QMusic1
+    LDA Sound_QPlayer
+    ORA #SND_PLAYERPIPE
+    STA Sound_QPlayer
 .cah_commit:
     LDX MP_HitSlot
     STX MP_LastScoreSlot
-    JMP MP_CommitPlayer
+    JSR MP_CommitPlayer
+    ; Clear volatile halt/dying flags in ZP so remaining objects this frame never freeze,
+    ; and invalidate MP_CurrentSlot so any subsequent collision binds fresh SoA state!
+    LDA #$00
+    STA <Player_HaltGame
+    STA <Player_IsDying
+    LDA #$FF
+    STA <MP_CurrentSlot
+    RTS
 
 MP_BindHeldOwner:
     LDX <SlotIndexBackup
@@ -967,6 +997,18 @@ MP_BindHeldOwner:
 .bho_ok:
     STA MP_HitSlot
     TAX
+    ; If owning player is no longer alive (e.g. finished dying / respawning / out), release shell!
+    LDA MP_P_Active,X
+    CMP #MP_ACTIVE_ALIVE
+    BEQ .bho_bind
+    CMP #MP_ACTIVE_DYING
+    BEQ .bho_bind
+    LDY <SlotIndexBackup
+    LDA #OBJSTATE_SHELLED
+    STA Objects_State,Y
+    LDA #$FF
+    STA MP_ObjectOwner,Y
+.bho_bind:
     JMP MP_BindPlayer
 
 MP_CommitAfterHeld:
@@ -978,7 +1020,10 @@ MP_CommitAfterHeld:
     STA MP_ObjectOwner,X
 .cah2_commit:
     LDX MP_HitSlot
-    JMP MP_CommitPlayer
+    JSR MP_CommitPlayer
+    LDA #$FF
+    STA <MP_CurrentSlot
+    RTS
 
 ; ----------------------------------------------------------------------------
 ; MP_PreSlotTick (Bank 30)
@@ -1086,8 +1131,8 @@ MP_PreSlotTick:
     RTS
 
 .not_pit:
-    ; Bind player to active ZP/RAM window
-    JSR MP_BindPlayer
+    ; Bind player physics fields to active ZP/RAM window (skips SpriteX/Y/OffScreen/AboveTop ~130 cyc/frame!)
+    JSR MP_BindPlayer_Phys
     LDA Player_PMeterCnt
     BEQ .t_ext_chk
     DEC Player_PMeterCnt
@@ -1479,10 +1524,40 @@ MP_PostAllPlayersTick:
 .ps_dec:
     DEC Level_PSwitchCnt
 .ps_done:
+    ; Precompute 1-byte MP_TailAnyActive flag once per frame (saves ~300 cyc/frame in PRG000 enemy loop!)
+    LDA MP_P_TailAttack+0
+    ORA MP_P_TailAttack+1
+    ORA MP_P_TailAttack+2
+    ORA MP_P_TailAttack+3
+    STA MP_TailAnyActive
+
+    ; Fast-exit rotate per-player holding flags identically to vanilla PRG000_C948!
+    LDA MP_P_IsHolding+0
+    ORA MP_P_IsHolding+1
+    ORA MP_P_IsHolding+2
+    ORA MP_P_IsHolding+3
+    ORA MP_P_IsHoldingOld+0
+    ORA MP_P_IsHoldingOld+1
+    ORA MP_P_IsHoldingOld+2
+    ORA MP_P_IsHoldingOld+3
+    BEQ .rot_hold_done
+    LDX #$03
+.rot_hold:
+    LDA MP_P_IsHolding,X
+    STA MP_P_IsHoldingOld,X
+    LDA #$00
+    STA MP_P_IsHolding,X
+    DEX
+    BPL .rot_hold
+.rot_hold_done:
+
     ; Clear global Player_HaltGame & Player_IsDying while >=1 player is alive so enemies & scenery never freeze!
     LDA #$00
     STA <Player_HaltGame
     STA <Player_IsDying
+    STA MP_ObjHitDirty
+    LDA #$FF
+    STA <MP_CurrentSlot
     RTS
 
 ; ============================================================================
