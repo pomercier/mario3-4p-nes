@@ -1,4 +1,4 @@
-# Super Mario Bros. 3 - 4 Players Simultaneous Co-op (NES NTSC) — v1.0.8
+# Super Mario Bros. 3 - 4 Players Simultaneous Co-op (NES NTSC) — v1.0.9
 # Required original unmodified ROM (NOT distributed):
 #   Title : Super Mario Bros. 3 (USA) (Rev 1).nes
 #   Size  : 393232 bytes (256 KB PRG-ROM + 128 KB CHR-ROM, Mapper 4 MMC3)
@@ -6,6 +6,6 @@
 1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9  Super Mario Bros. 3 (USA) (Rev 1).nes
 
 # Output ROM & Verified Patches (both round-trip verified byte-identical):
-ddfd6fb462ebf8bec9eaa6d382ae73c5e25963c3669e8cfbbfeb618a5278ddaa  Super Mario Bros. 3 - 4 Players.nes
-e427f05013ba9e17b43282cabe29b9ba9c3994e0bebb5feffde888ab17d04e2a  patches/Super Mario Bros. 3 - 4 Players.xdelta
-8113130ec2c371f7139becfe77b5318bf25d082975762220214864c43b37d2a9  patches/Super Mario Bros. 3 - 4 Players.ips
+4a18dbb96b90fdd46f6e147118e0f801d9be41292ccdc04645c366b9487e18fd  Super Mario Bros. 3 - 4 Players.nes
+a25eee290980d05f44d70236d7faecdf882c1a79840e4e0df8f5f06be6ef9e1d  patches/Super Mario Bros. 3 - 4 Players.xdelta
+0cb0355abb9138947fc90cffd8e8fa52170d1f7bbd05c67638c1fe82e64b52c2  patches/Super Mario Bros. 3 - 4 Players.ips

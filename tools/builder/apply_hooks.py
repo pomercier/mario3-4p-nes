@@ -2130,7 +2130,7 @@ PRG026_B114:
 \t.byte 2, $A5, $FC
 
 \tvaddr $2B81
-\t.byte VU_REPEAT | 21, $FC
+\t.byte VU_REPEAT | 30, $FC
 
 \t.byte $00""",
         "PRG026 Flip_BottomBarInv erase 5th row white border when opening Inventory",
@@ -2220,7 +2220,7 @@ Flip_BottomBarCards:\t
 \t.byte VU_REPEAT | 19, $FE
 
 \tvaddr $2B75
-\t.byte $0B, $A7, $A4, $A4, $A9, $A4, $A4, $A9, $A4, $A4, $A5, $FC
+\t.byte $0B, $AA, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
 
 \tvaddr $2B80
 \t.byte $02, $FC, $A8
@@ -2229,7 +2229,7 @@ Flip_BottomBarCards:\t
 \t.byte VU_REPEAT | 19, $A4
 
 \tvaddr $2B95
-\t.byte $01, $A5
+\t.byte $0B, $A9, $A4, $A4, $A9, $A4, $A4, $A9, $A4, $A4, $A5, $FC
 
 \t.byte $00""",
         "PRG026 sync Inventory close templates with 5-row 4P Status Bar",
@@ -2430,8 +2430,13 @@ PRG026_A60B:""",
 \t.byte $FE, $F0, $ED, $F4, $F0, $F0, $AA, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
 
 \tvaddr \\1 + $40
-\t.byte $20, $FC, $A6, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE
-\t.byte $FE, $FE, $FE, $FE, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
+\t.byte $02, $FC, $A6
+
+\tvaddr \\1 + $42
+\t.byte VU_REPEAT | $13, $FE
+
+\tvaddr \\1 + $55
+\t.byte $0B, $AA, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
 
 \tvaddr \\1 + $60
 \t.byte $02, $FC, $A6
@@ -2440,7 +2445,7 @@ PRG026_A60B:""",
 \t.byte VU_REPEAT | $13, $FE
 
 \tvaddr \\1 + $75
-\t.byte $0B, $A7, $A4, $A4, $A9, $A4, $A4, $A9, $A4, $A4, $A5, $FC
+\t.byte $0B, $AA, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
 
 \tvaddr \\1 + $80
 \t.byte $02, $FC, $A8
@@ -2449,10 +2454,7 @@ PRG026_A60B:""",
 \t.byte VU_REPEAT | $13, $A4
 
 \tvaddr \\1 + $95
-\t.byte $01, $A5
-
-\tvaddr \\1 + $96
-\t.byte VU_REPEAT | $0A, $FC
+\t.byte $0B, $A9, $A4, $A4, $A9, $A4, $A4, $A9, $A4, $A4, $A5, $FC
 
 \tvaddr \\1 + $A0
 \t.byte VU_REPEAT | $20, $FC
