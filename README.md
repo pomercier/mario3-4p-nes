@@ -4,7 +4,7 @@
 
 **Four players. All 8 worlds. Stock NTSC NES hardware.**
 
-![Release](https://img.shields.io/badge/release-v1.0.5-ffcc55?style=for-the-badge)
+![Release](https://img.shields.io/badge/release-v1.0.6-ffcc55?style=for-the-badge)
 ![NES](https://img.shields.io/badge/NTSC-NES%20MMC3-8c7af5?style=for-the-badge)
 ![Validation](https://img.shields.io/badge/FCEUX-64%2F64%20permutations-52b788?style=for-the-badge)
 ![Lag](https://img.shields.io/badge/4P%20World%201--1-0%20lag%20frames-52b788?style=for-the-badge)
@@ -71,9 +71,9 @@ xdelta3 -d -s "Super Mario Bros. 3 (USA) (Rev 1).nes" \
 | Artifact | Size (bytes) | Verified SHA-256 |
 | --- | ---: | --- |
 | `Super Mario Bros. 3 (USA) (Rev 1).nes` (original unmodified ROM) | `393,232` | `1ddc4b429490e298c05fa70389034107c0cb50f671c7c1baaa3f228224afc2e9` |
-| `patches/Super Mario Bros. 3 - 4 Players.xdelta` | `28,425` | `8d03d68aefb0a6f885b1c24748901c9665bd07848ee24b9b666269605ca82502` |
-| `patches/Super Mario Bros. 3 - 4 Players.ips` | `591,080` | `a3d6674ad110fc6c27b3c1b36fc424df0a8a9fa9886e4c4c0545ef9dc656c007` |
-| `Super Mario Bros. 3 - 4 Players.nes` (output ROM) | `786,448` | `fafb308e074f5c0f1dbdb1a78da6b89d546a82c7ab67d9857a6ecbd2c3217a3a` |
+| `patches/Super Mario Bros. 3 - 4 Players.xdelta` | `28,480` | `9e2078cf65303cd1cd3798639b15943a59bf09b2154d1afeca0c54d3a73f931e` |
+| `patches/Super Mario Bros. 3 - 4 Players.ips` | `591,080` | `fa2f11836bbbfa5b0c03ee329c02753afad062f06d48e787d90287fecc0e07ae` |
+| `Super Mario Bros. 3 - 4 Players.nes` (output ROM) | `786,448` | `7be10beedc8cd027879712e2eec452e37b9cc2050fb6ae6d721b95279ce4f005` |
 
 ---
 

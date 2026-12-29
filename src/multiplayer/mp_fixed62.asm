@@ -28,10 +28,14 @@ MP_Hook_PlayerUpdate:
 
     JSR MP_MapC000_0
     LDA Level_PipeMove
-    ORA Player_EndLevel
     ORA Level_CoinHeav
+    BNE .do_actions29
+    LDA Player_EndLevel
     BEQ .do_physics
-    JSR Player_DrawAndDoActions29
+    LDA <Player_InAir
+    BNE .do_physics
+.do_actions29:
+    JSR MP_Call_DrawAndDoActions29
     JMP .commit_slot
 
 .do_physics:

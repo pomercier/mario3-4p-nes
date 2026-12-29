@@ -94,6 +94,10 @@ MP_Call_SoloCHRBank:
     JSR MP_SelectSoloCHR_FromP29
     JMP MP_RestoreC000
 
+MP_Call_DrawAndDoActions29:
+    JSR Player_DrawAndDoActions29
+    RTS
+
 ; Compact C000 bank helpers used by fixed-bank 4P gameplay/object hooks
 MP_MapC000_0:
     LDA #$00

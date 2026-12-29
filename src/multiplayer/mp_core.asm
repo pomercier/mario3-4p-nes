@@ -1037,6 +1037,23 @@ MP_CommitAfterHeld:
 ;         Carry SET   if slot should skip PRG008 physics this frame.
 ; ----------------------------------------------------------------------------
 MP_PreSlotTick:
+    ; If Goal Roulette Card / Boss Wand set global Player_EndLevel != 0, latch MP_TeamCleared
+    ; and propagate Player_EndLevel to all slots BEFORE MP_BindPlayer overwrites it!
+    LDA MP_TeamCleared
+    BNE .end_prop_done
+    LDA Player_EndLevel
+    BEQ .end_prop_done
+    STA MP_TeamCleared
+    LDY #$03
+.end_prop_loop:
+    STA MP_P_EndLevel,Y
+    LDA #$03
+    STA MP_P_ExtDirty,Y
+    LDA MP_TeamCleared
+    DEY
+    BPL .end_prop_loop
+.end_prop_done:
+
     ; Decrement per-player bounce cooldown
     LDA MP_P_BounceCD,X
     BEQ .cd_done
@@ -1558,6 +1575,33 @@ MP_PostAllPlayersTick:
     STA MP_ObjHitDirty
     LDA #$FF
     STA <MP_CurrentSlot
+
+    ; If level is clearing (Goal Card / Boss Wand), keep Player_EndLevel=$FF and expose
+    ; a cleared player's SpriteX (preferring SpriteX/2 == $10) so EndLevelCard_MsgAndCard exits cleanly!
+    LDA MP_TeamCleared
+    BEQ .no_team_clear_sync
+    LDA #$FF
+    STA Player_EndLevel
+    LDX #$00
+.tcs_loop:
+    CPX MP_NumPlayers
+    BCS .tcs_fallback
+    LDA MP_P_Active,X
+    CMP #MP_ACTIVE_ALIVE
+    BNE .tcs_next
+    LDA MP_P_SpriteX,X
+    LSR A
+    CMP #$10
+    BEQ .tcs_store
+.tcs_next:
+    INX
+    BNE .tcs_loop
+.tcs_fallback:
+    LDX #$00
+.tcs_store:
+    LDA MP_P_SpriteX,X
+    STA <Player_SpriteX
+.no_team_clear_sync:
     RTS
 
 ; ============================================================================
@@ -2870,7 +2914,10 @@ MP_ClampAndUpdateScreenCoords:
     BEQ .do_clamp_r
     LDA MP_P_EndLevel,X
     ORA MP_P_InPipe,X
-    BNE .cl_store_sx_off
+    BEQ .do_clamp_r
+    LDA <Temp_Var1
+    STA MP_P_SpriteX,X
+    JMP .cl_store_sx_off
 .do_clamp_r:
     LDA <Horz_Scroll
     CLC
