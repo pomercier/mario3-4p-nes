@@ -1,5 +1,5 @@
 {
-  "version": "1.0.7",
+  "version": "1.0.8",
   "original": {
     "title": "Super Mario Bros. 3 (USA) (Rev 1).nes",
     "size": 393232,
@@ -7,17 +7,17 @@
   },
   "patch_ips": {
     "name": "Super_Mario_Bros_3_4P.ips",
-    "size": 591083,
-    "sha256": "f7cb48c15b29a0b4d849a7eac93ae43bc4dfea288f6f85131e0b3b34911bd89e"
+    "size": 591047,
+    "sha256": "8113130ec2c371f7139becfe77b5318bf25d082975762220214864c43b37d2a9"
   },
   "patch_xdelta": {
     "name": "Super_Mario_Bros_3_4P.xdelta",
-    "size": 28532,
-    "sha256": "1b5637d3ec1ddd96441d1bd9cc3d62c97f9a3bc03fad8a028921ff814fe1235b"
+    "size": 28588,
+    "sha256": "e427f05013ba9e17b43282cabe29b9ba9c3994e0bebb5feffde888ab17d04e2a"
   },
   "output": {
     "name": "Super Mario Bros. 3 - 4 Players.nes",
     "size": 786448,
-    "sha256": "c2831c92b9287051f6aeb3c558eafb0f52c7229c34cdec53b115f3efeaafd54a"
+    "sha256": "ddfd6fb462ebf8bec9eaa6d382ae73c5e25963c3669e8cfbbfeb618a5278ddaa"
   }
 }

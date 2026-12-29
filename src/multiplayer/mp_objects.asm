@@ -871,6 +871,7 @@ MP_StatusBar_Update:
     ORA Scroll_ToVRAMHA
     ORA TileChng_VRAM_H
     BNE .sbu_ret            ; Wait 1 frame so we NEVER clobber Map Intro Erase or overflow VBlank!
+    ; Full 3-row refresh (19 tiles/row = 22 bytes/row * 3 = 66 bytes total -> fits cleanly in 128B Graphics_Buffer!)
     JSR MP_FillPowerMT
     LDY Graphics_BufCnt
     JSR MP_EmitHudRow1
@@ -961,22 +962,28 @@ MP_FillPowerMT:
     LDA <Temp_Var1
     CMP #$40
     BNE .fpm_lp
-    LDX #$3C                ; dark [P]
+    LDX #$3C                ; dark [P] left ($3C) + right ($3D)
     LDA Player_Power
     AND #$40
     BEQ .fpm_p
-    LDX #$3D                ; glowing [P]
+    DEC MaxPower_Tick
+    LDA MaxPower_Tick
+    AND #$08
+    BNE .fpm_p
+    LDX #$2C                ; glowing [P] left ($2C) + right ($2D)
 .fpm_p:
     STX StatusBar_PMT+6
+    INX
+    STX StatusBar_PMT+7
     RTS
 
-; --- Unrolled Row 1 ($xx22, 18 tiles = 21 bytes total, saves ~140 cycles!) ---
+; --- Unrolled Row 1 ($xx22, 19 tiles = 22 bytes total: "W1 >>>>>>[P] $00[clk]296") ---
 MP_EmitHudRow1:
     LDA <MP_Temp3
     STA Graphics_Buffer+0,Y
     LDA #$22
     STA Graphics_Buffer+1,Y
-    LDA #18
+    LDA #19
     STA Graphics_Buffer+2,Y
     LDA #$7C                ; 'W'
     STA Graphics_Buffer+3,Y
@@ -1003,27 +1010,29 @@ MP_EmitHudRow1:
     STA Graphics_Buffer+12,Y
     LDA StatusBar_PMT+7
     STA Graphics_Buffer+13,Y
-    LDA #$EC                ; '$'
+    LDA #$FE                ; clean space between [P] and $!
     STA Graphics_Buffer+14,Y
-    LDA StatusBar_CoinH
+    LDA #$EC                ; '$'
     STA Graphics_Buffer+15,Y
-    LDA StatusBar_CoinL
+    LDA StatusBar_CoinH
     STA Graphics_Buffer+16,Y
-    LDA #$ED                ; Clock icon
+    LDA StatusBar_CoinL
     STA Graphics_Buffer+17,Y
-    LDA StatusBar_Time+0
+    LDA #$ED                ; Clock icon
     STA Graphics_Buffer+18,Y
-    LDA StatusBar_Time+1
+    LDA StatusBar_Time+0
     STA Graphics_Buffer+19,Y
-    LDA StatusBar_Time+2
+    LDA StatusBar_Time+1
     STA Graphics_Buffer+20,Y
+    LDA StatusBar_Time+2
+    STA Graphics_Buffer+21,Y
     TYA
     CLC
-    ADC #21
+    ADC #22
     TAY
     RTS
 
-; --- Emit Player Pair Row: <MP_Temp2 = 0 (Row 2 $xx42: P1,P2) or 2 (Row 3 $xx62: P3,P4) ---
+; --- Emit Player Pair Row: <MP_Temp2 = 0 (Row 2 $xx42: P1 + ' ' + P2) or 2 (Row 3 $xx62: P3 + ' ' + P4) ---
 MP_EmitHudPlayerPairRow:
     LDA <MP_Temp3
     STA Graphics_Buffer,Y
@@ -1037,12 +1046,15 @@ MP_EmitHudPlayerPairRow:
 .ehpr_setlo:
     STA Graphics_Buffer,Y
     INY
-    LDA #18
+    LDA #19
     STA Graphics_Buffer,Y
     INY
 
     LDX <MP_Temp2
     JSR MP_EmitOnePlayer9
+    LDA #$FE                ; Clean 1-tile separator between left & right players!
+    STA Graphics_Buffer,Y
+    INY
     LDX <MP_Temp2
     INX
     JMP MP_EmitOnePlayer9

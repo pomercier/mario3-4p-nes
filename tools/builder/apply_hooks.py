@@ -2130,14 +2130,28 @@ PRG026_B114:
 \t.byte 2, $A5, $FC
 
 \tvaddr $2B81
-\t.byte VU_REPEAT | 20, $FC
+\t.byte VU_REPEAT | 21, $FC
 
 \t.byte $00""",
         "PRG026 Flip_BottomBarInv erase 5th row white border when opening Inventory",
     )
     _patch_once(
         p26,
-        """Flip_MidTStatCards:\t
+        """Flip_TopBarCards:
+\tvaddr $2B00
+\t.byte 2, $FC, $A0
+
+\tvaddr $2B02
+\t.byte VU_REPEAT | 18, $A1\t; Bar across the top
+
+\tvaddr $2B14
+\t.byte 12, $A2, $A0, $A1, $A1, $A3, $A1, $A1, $A3, $A1, $A1, $A2, $FC\t; top of card slots
+
+\t.byte $00
+
+\t; Sync with PRG030 "StatusBar" macro
+\t; If editing this, check out note under PRG026_A2E4, "MAGIC 12 OFFSET"
+Flip_MidTStatCards:\t
 \tvaddr $2B20
 
 \t.byte $20, $FC, $A6, $70, $71, $72, $73, $FE, $FE, $EF, $EF, $EF, $EF, $EF, $EF, $3C\t; |WORLD  >>>>>>[P] $  | |  | |  | |  | |
@@ -2171,16 +2185,30 @@ Flip_BottomBarCards:\t
 \t.byte $0C, $A5, $A8, $A4, $A4, $A9, $A4, $A4, $A9, $A4, $A4, $A5, $FC\t; lower corner and card bottoms
 
 \t.byte $00""",
-        """Flip_MidTStatCards:\t
+        """Flip_TopBarCards:
+\tvaddr $2B00
+\t.byte 2, $FC, $A0
+
+\tvaddr $2B02
+\t.byte VU_REPEAT | 19, $A1\t; Bar across the top (19-tile 4P main box!)
+
+\tvaddr $2B15
+\t.byte 11, $A3, $A1, $A1, $A3, $A1, $A1, $A3, $A1, $A1, $A2, $FC\t; shared divider + top of card slots
+
+\t.byte $00
+
+\t; Sync with PRG030 "StatusBar" macro
+\t; If editing this, check out note under PRG026_A2E4, "MAGIC 12 OFFSET"
+Flip_MidTStatCards:\t
 \tvaddr $2B20
-\t.byte $20, $FC, $A6, $7C, $F1, $FE, $EF, $EF, $EF, $EF, $EF, $EF, $3C, $3D, $EC, $FE
-\t.byte $F0, $ED, $F0, $F0, $F0, $A7, $A6, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
+\t.byte $20, $FC, $A6, $7C, $F1, $FE, $EF, $EF, $EF, $EF, $EF, $EF, $3C, $3D, $FE, $EC
+\t.byte $FE, $F0, $ED, $F0, $F0, $F0, $AA, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
 \t.byte $00
 
 Flip_MidBStatCards:\t
 \tvaddr $2B40
 \t.byte 32, $FC, $A6, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE
-\t.byte $FE, $FE, $FE, $FE, $FE, $FE, $A7, $A6, $FE, $FE, $AA, $FE, $FE, $AA, $FE
+\t.byte $FE, $FE, $FE, $FE, $FE, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $AA, $FE
 \t.byte $FE, $A7, $FC
 \t.byte $00
 
@@ -2189,18 +2217,18 @@ Flip_BottomBarCards:\t
 \t.byte $02, $FC, $A6
 
 \tvaddr $2B62
-\t.byte VU_REPEAT | 18, $FE
+\t.byte VU_REPEAT | 19, $FE
 
-\tvaddr $2B74
-\t.byte $0C, $A7, $A8, $A4, $A4, $A9, $A4, $A4, $A9, $A4, $A4, $A5, $FC
+\tvaddr $2B75
+\t.byte $0B, $A7, $A4, $A4, $A9, $A4, $A4, $A9, $A4, $A4, $A5, $FC
 
 \tvaddr $2B80
 \t.byte $02, $FC, $A8
 
 \tvaddr $2B82
-\t.byte VU_REPEAT | 18, $A4
+\t.byte VU_REPEAT | 19, $A4
 
-\tvaddr $2B94
+\tvaddr $2B95
 \t.byte $01, $A5
 
 \t.byte $00""",
@@ -2348,7 +2376,17 @@ PRG026_A60B:""",
     # 9f. PRG030 StatusBar macro (5-row 4P HUD + explicit Pal 0 attributes!) & PRG031 StatusBarCHR=$CC
     _patch_once(
         p30,
-        """\t; Sync this with PRG026 Flip_MidTStatCards
+        """\t; Sync next three with PRG026 Flip_TopBarCards
+\tvaddr \\1 + $00
+\t.byte $02, $FC, $A0\t\t; Upper left corner
+
+\tvaddr \\1 + $02
+\t.byte VU_REPEAT | $12, $A1\t; Bar across the top
+
+\tvaddr \\1 + $14
+\t.byte $0C, $A2, $A0, $A1, $A1, $A3, $A1, $A1, $A3, $A1, $A1, $A2, $FC\t; top of card slots
+
+\t; Sync this with PRG026 Flip_MidTStatCards
 \tvaddr \\1 + $20
 \t.byte $20, $FC, $A6, $70, $71, $72, $73, $FE, $FE, $EF, $EF, $EF, $EF, $EF, $EF, $3C\t; |WORLD  >>>>>>[P] $  | |  | |  | |  | |
 \t.byte $3D, $FE, $EC, $F0, $F0, $A7, $A6, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
@@ -2378,34 +2416,43 @@ PRG026_A60B:""",
 
 \tvaddr \\1 + $A0
 \t.byte VU_REPEAT | $20, $FC\t; black space""",
-        """\tvaddr \\1 + $20
-\t.byte $20, $FC, $A6, $7C, $F1, $FE, $EF, $EF, $EF, $EF, $EF, $EF, $3C, $3D, $EC, $FE
-\t.byte $F0, $ED, $F4, $F0, $F0, $A7, $A6, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
+        """\tvaddr \\1 + $00
+\t.byte $02, $FC, $A0\t\t; Upper left corner
+
+\tvaddr \\1 + $02
+\t.byte VU_REPEAT | $13, $A1\t; Bar across the top (19-tile 4P main box!)
+
+\tvaddr \\1 + $15
+\t.byte $0B, $A3, $A1, $A1, $A3, $A1, $A1, $A3, $A1, $A1, $A2, $FC\t; shared divider + top of card slots
+
+\tvaddr \\1 + $20
+\t.byte $20, $FC, $A6, $7C, $F1, $FE, $EF, $EF, $EF, $EF, $EF, $EF, $3C, $3D, $FE, $EC
+\t.byte $FE, $F0, $ED, $F4, $F0, $F0, $AA, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
 
 \tvaddr \\1 + $40
 \t.byte $20, $FC, $A6, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE
-\t.byte $FE, $FE, $FE, $FE, $FE, $A7, $A6, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
+\t.byte $FE, $FE, $FE, $FE, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $AA, $FE, $FE, $A7, $FC
 
 \tvaddr \\1 + $60
 \t.byte $02, $FC, $A6
 
 \tvaddr \\1 + $62
-\t.byte VU_REPEAT | $12, $FE
+\t.byte VU_REPEAT | $13, $FE
 
-\tvaddr \\1 + $74
-\t.byte $0C, $A7, $A8, $A4, $A4, $A9, $A4, $A4, $A9, $A4, $A4, $A5, $FC
+\tvaddr \\1 + $75
+\t.byte $0B, $A7, $A4, $A4, $A9, $A4, $A4, $A9, $A4, $A4, $A5, $FC
 
 \tvaddr \\1 + $80
 \t.byte $02, $FC, $A8
 
 \tvaddr \\1 + $82
-\t.byte VU_REPEAT | $12, $A4
-
-\tvaddr \\1 + $94
-\t.byte $01, $A5
+\t.byte VU_REPEAT | $13, $A4
 
 \tvaddr \\1 + $95
-\t.byte VU_REPEAT | $0B, $FC
+\t.byte $01, $A5
+
+\tvaddr \\1 + $96
+\t.byte VU_REPEAT | $0A, $FC
 
 \tvaddr \\1 + $A0
 \t.byte VU_REPEAT | $20, $FC
