@@ -2479,7 +2479,7 @@ PRG000_C49A:
     _patch_once(
         p07,
         "Bubble_SprRAMOff:\t.byte $10, $14, $0C, $FF, $10, $14, $0C",
-        "Bubble_SprRAMOff:\t.byte $E0, $E4, $EC, $FF, $E0, $E4, $EC",
+        "Bubble_SprRAMOff:\t.byte $F0, $F4, $F8, $FF, $F0, $F4, $F8",
         "PRG007 move Bubble OAM slots to $E0..$EC (outside 4P OAM)",
     )
     _patch_once(
@@ -2487,7 +2487,7 @@ PRG000_C49A:
         """BrickBust_SprRAMOff:\t.byte $08, $18\t; Four sprites required here
 BrickPoof_SprRAMOff:\t.byte $08, $10\t; Only two sprites required here""",
         """BrickBust_SprRAMOff:\t.byte $D8, $E8\t; Relocated outside 4P OAM ($00..$4F)!
-BrickPoof_SprRAMOff:\t.byte $E0, $E8\t; Relocated outside 4P OAM ($00..$4F)!""",
+BrickPoof_SprRAMOff:\t.byte $F0, $F8\t; Relocated outside 4P OAM ($00..$4F) & 4P demoted slot ($E0..$EF)!""",
         "PRG007 move BrickBust & BrickPoof OAM slots outside 4P OAM",
     )
     _patch_once(

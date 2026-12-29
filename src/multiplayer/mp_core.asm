@@ -954,13 +954,12 @@ MP_CommitAfterHit:
     LDA Objects_State,X
     CMP #OBJSTATE_HELD
     BNE .cah_chk_die
-    LDA MP_ObjectOwner,X
-    BPL .cah_chk_die
+    ; Unconditionally assign shell ownership to MP_HitSlot (even if a prior shell died/woke in this slot!)
     LDA MP_HitSlot
     STA MP_ObjectOwner,X
-    TAY
     LDA #$01
-    STA MP_P_IsHoldingOld,Y
+    STA Player_IsHolding
+    STA Player_ISHolding_OLD
 .cah_chk_die:
     ; If a player died while teammates are still alive, keep stage BGM playing!
     LDA <Player_IsDying
@@ -1421,11 +1420,12 @@ MP_PostAllPlayersTick:
     BNE .cnt_not_alive
     INC MP_AliveCount
     INC <MP_Temp0
-    ; Unlock vertical scroll if ANY player flies, climbs, or reaches upper screen (Y < $00E0)!
+    ; Unlock vertical scroll ONLY if a player flies, climbs, or climbs genuinely high (Y < $00B0)!
+    ; Prevents normal ground/platform jumps from yanking the vertical camera off the floor.
     LDA MP_P_YHi,X
     BNE .cnt_chk_extv
     LDA MP_P_Y,X
-    CMP #$E0
+    CMP #$B0
     BCS .cnt_chk_extv
     LDA #$01
     STA MP_CamFreeVertReq
@@ -2015,12 +2015,12 @@ MP_DoScrolling:
     BNE .room_r_full
     LDA MP_CamScratch0
     BEQ .block_right
-    CMP #$04
+    CMP #$03
     BCS .room_r_full
-    STA MP_CamScratch2      ; progressive 1..3 px cap!
+    STA MP_CamScratch2      ; progressive 1..2 px cap!
     BNE .eval_r_delta
 .room_r_full:
-    LDA #$04                ; up to 4px/frame smooth tracking (matches SMB3 max run speed $38 = 3.5px/f!)
+    LDA #$03                ; smooth 3px/frame max horizontal scroll (matches vanilla SMB3 Scroll_Update rhythm!)
     STA MP_CamScratch2
 
 .eval_r_delta:
@@ -2111,12 +2111,12 @@ MP_DoScrolling:
     BNE .room_l_full
     LDA MP_CamScratch0
     BEQ .block_left
-    CMP #$04
+    CMP #$03
     BCS .room_l_full
     STA MP_CamScratch2
     BNE .eval_l_delta
 .room_l_full:
-    LDA #$04
+    LDA #$03
     STA MP_CamScratch2
 
 .eval_l_delta:
@@ -2536,16 +2536,30 @@ MP_ComputeVertTarget_HorizLevel:
     INX
     BNE .hl_scan
 .hl_done:
-    ; If vertical spread fits onscreen (max - min <= $88), track midpoint cleanly;
-    ; if split wider than viewport (e.g. flyers high in sky vs ground players),
-    ; NEVER park camera in empty sky between them — follow the leading high group
-    ; so players remain visible & provide a valid onscreen anchor!
+    ; If vertical spread fits onscreen (max - min <= $78), track midpoint cleanly;
+    ; if split wider than viewport (e.g. genuine Raccoon flyers/climbers above $B0),
+    ; follow the high group when MP_CamFreeVertReq != 0, else keep ground visible!
     LDA MP_CamMaxYLo
     SEC
     SBC MP_CamMinYLo
-    CMP #$89
+    CMP #$79
     BCC .hl_midpoint
+    LDA MP_CamFreeVertReq
+    BEQ .hl_keep_low
     LDA MP_CamMinYLo
+    STA MP_CamTargetYLo
+    RTS
+.hl_keep_low:
+    LDA MP_CamMaxYLo
+    SEC
+    SBC #$38
+    BCS .hl_chk_min_bound
+    LDA #$00
+.hl_chk_min_bound:
+    CMP MP_CamMinYLo
+    BCS .hl_set_target
+    LDA MP_CamMinYLo
+.hl_set_target:
     STA MP_CamTargetYLo
     RTS
 .hl_midpoint:

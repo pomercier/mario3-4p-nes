@@ -861,12 +861,17 @@ MP_StatusBar_Update:
 .sbu_got_vhi:
     STX <MP_Temp3           ; VRAM High Byte ($2B / $27 / $23)
 
-    ; Check if full 3-row refresh was requested (only flush when Graphics_Buffer is empty -> ZERO VBlank contention!)
+    ; Check if full 3-row refresh was requested (only flush when ALL VRAM buffers are completely idle!)
     LDA MP_StatusBarForce
     BEQ .sbu_multiplex
     LDA Graphics_BufCnt
-    BNE .sbu_ret            ; Wait 1 frame until any Map/Card buffer write finishes cleanly!
-    JSR StatusBar_Fill_PowerMT
+    ORA Graphics_Buffer
+    ORA <Graphics_Queue
+    ORA Scroll_ToVRAMHi
+    ORA Scroll_ToVRAMHA
+    ORA TileChng_VRAM_H
+    BNE .sbu_ret            ; Wait 1 frame so we NEVER clobber Map Intro Erase or overflow VBlank!
+    JSR MP_FillPowerMT
     LDY Graphics_BufCnt
     JSR MP_EmitHudRow1
     LDA #$00
@@ -883,8 +888,13 @@ MP_StatusBar_Update:
     RTS
 
 .sbu_multiplex:
-    ; During live gameplay/map: only emit when Graphics_Buffer is completely empty (ZERO VBlank overflow!)
+    ; During live gameplay/map: only emit when ALL VRAM queues are completely idle (ZERO VBlank overflow!)
     LDA Graphics_BufCnt
+    ORA Graphics_Buffer
+    ORA <Graphics_Queue
+    ORA Scroll_ToVRAMHi
+    ORA Scroll_ToVRAMHA
+    ORA TileChng_VRAM_H
     BNE .sbu_ret_fast
 
     ; 8-frame multiplex: Row 1 on phase 0, Row 2 on phase 2, Row 3 on phase 4 (saves ~850 cyc on 5/8 frames!)
@@ -904,7 +914,7 @@ MP_StatusBar_Update:
     RTS
 
 .sbu_do_row1:
-    JSR StatusBar_Fill_PowerMT
+    JSR MP_FillPowerMT
     LDY #$00
     JSR MP_EmitHudRow1
     LDA #$00
@@ -930,6 +940,34 @@ MP_StatusBar_Update:
     LDA #$00
     STA Graphics_Buffer,Y
     STY Graphics_BufCnt
+    RTS
+
+; --- Self-contained P-Meter tile builder (never depends on Bank 26 being mapped at $A000!) ---
+MP_FillPowerMT:
+    LDY #$00
+    LDA #$01
+    STA <Temp_Var1
+.fpm_lp:
+    LDX #$EF                ; dark '>'
+    LDA Player_Power
+    AND <Temp_Var1
+    BEQ .fpm_st
+    LDX #$EE                ; glowing '>'
+.fpm_st:
+    TXA
+    STA StatusBar_PMT,Y
+    INY
+    ASL <Temp_Var1
+    LDA <Temp_Var1
+    CMP #$40
+    BNE .fpm_lp
+    LDX #$3C                ; dark [P]
+    LDA Player_Power
+    AND #$40
+    BEQ .fpm_p
+    LDX #$3D                ; glowing [P]
+.fpm_p:
+    STX StatusBar_PMT+6
     RTS
 
 ; --- Unrolled Row 1 ($xx22, 18 tiles = 21 bytes total, saves ~140 cycles!) ---

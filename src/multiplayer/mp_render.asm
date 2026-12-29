@@ -308,7 +308,8 @@ MP_RenderAllPlayers:
     LDA MP_P_OffScreen,X
     BNE .next_render
 
-    ; Check 4P odd-frame 4th-player demotion to $E0..$EF (behind enemies $50..$DF!)
+    ; Check 4P 1-in-4-frame 4th-player demotion to $E0..$EF (behind enemies $50..$DF!)
+    ; Keeps ground enemies/shells clearly visible while cutting 4P ground-line flicker in half!
     LDA <MP_Temp2
     CMP #$01
     BNE .draw_normal_oam
@@ -316,8 +317,9 @@ MP_RenderAllPlayers:
     CMP #$04
     BNE .draw_normal_oam
     LDA MP_FrameTick
-    AND #$01
-    BEQ .draw_normal_oam
+    AND #$03
+    CMP #$03
+    BNE .draw_normal_oam
     LDA <MP_OAMCursor
     PHA
     LDA #$E0
